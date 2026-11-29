@@ -343,6 +343,10 @@ describe('a hit played out while the page was away', () => {
     expect(addAway(NO_AWAY, null)).toBe(NO_AWAY);
     expect(addAway(NO_AWAY, undefined)).toBe(NO_AWAY);
     expect(addAway(NO_AWAY, { rounds: 0, balls: 0 })).toBe(NO_AWAY);
+    // A malformed note (read back from stored play) never puts NaN in the row.
+    expect(addAway(NO_AWAY, { balls: 5 } as unknown as { rounds: number; balls: number })).toBe(NO_AWAY);
+    expect(addAway(NO_AWAY, { rounds: Number.NaN, balls: 5 })).toBe(NO_AWAY);
+    expect(addAway(NO_AWAY, { rounds: 4 } as unknown as { rounds: number; balls: number })).toEqual({ rounds: 4, balls: 0 });
     const one = addAway(NO_AWAY, { rounds: 4, balls: 315 });
     expect(one).toEqual({ rounds: 4, balls: 315 });
     expect(addAway(one, { rounds: 10, balls: 900 })).toEqual({ rounds: 14, balls: 1_215 });

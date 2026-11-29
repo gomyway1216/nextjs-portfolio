@@ -46,8 +46,10 @@ export const NO_AWAY: AwayTally = { rounds: 0, balls: 0 };
 
 /** The tally with a note of rounds played out while away added: each note once, as the page is told of it. */
 export function addAway(tally: AwayTally, note: { rounds: number; balls: number } | null | undefined): AwayTally {
-  if (!note || note.rounds <= 0) return tally;
-  return { rounds: tally.rounds + note.rounds, balls: tally.balls + note.balls };
+  // The note is read back from stored play, so a malformed one must not turn the row into NaN.
+  if (!note || !Number.isFinite(note.rounds) || note.rounds <= 0) return tally;
+  const balls = Number.isFinite(note.balls) ? note.balls : 0;
+  return { rounds: tally.rounds + note.rounds, balls: tally.balls + balls };
 }
 
 /** Where a slot is written down: this visit's figures and its data counter, each changed from what it was. */

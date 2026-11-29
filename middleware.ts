@@ -22,7 +22,7 @@ function matchesRoutePrefix(pathname: string, route: string): boolean {
   return pathname === route || pathname.startsWith(`${route}/`);
 }
 
-function isAuthRequired(pathname: string): boolean {
+export function isAuthRequired(pathname: string): boolean {
   if (AUTH_REQUIRED_ROUTES.some((route) => pathname.startsWith(route))) return true;
   if (AUTH_REQUIRED_PATTERNS.some((pattern) => pattern.test(pathname))) return true;
   return false;
@@ -37,6 +37,11 @@ export function isAdminRoute(pathname: string): boolean {
 // hyphen; a rare hyphenless 20-char slug resolves to itself and is not
 // redirected, so a false match costs one cached lookup, never a wrong URL.
 const LEGACY_POST_URL = /^(\/ja)?\/blog\/([^/]+)\/([A-Za-z0-9]{20})$/;
+
+/** Whether the path has the shape of a legacy id blog URL (and so may be redirected). */
+export function isLegacyBlogPostPath(pathname: string): boolean {
+  return LEGACY_POST_URL.test(pathname);
+}
 
 // Real HTTP 308 for legacy id URLs. The page/layout tree can't produce
 // one: loading.tsx streams the shell first, committing a 200, and the
@@ -158,8 +163,22 @@ export async function middleware(request: NextRequest) {
   return NextResponse.next();
 }
 
+// Only the paths the middleware can act on. Everything else (the home page,
+// blog lists, games, tools, public/ files such as images, audio and the shogi
+// weights, robots/sitemap/rss, Open Graph images, and every client-side
+// prefetch of those) skipped straight to NextResponse.next() anyway, but each
+// request was still a middleware invocation on Vercel.
+// tests/unit/middleware.test.ts checks this list against the predicates above.
 export const config = {
   matcher: [
-    '/((?!api|_next/static|_next/image|favicon.ico).*)',
+    // isAuthRequired: a plain prefix match, so /new-project… and /achievements…
+    '/((?:new-project|achievements).*)',
+    // isAdminRoute: the route itself or anything under it
+    '/((?:admin|hobbies|memory)(?:/.*)?)',
+    // legacy project ids and /projects/<id>/edit
+    '/projects/:path+',
+    // legacy blog post ids, both languages
+    '/blog/:category/:id',
+    '/ja/blog/:category/:id',
   ],
 };

@@ -4,7 +4,10 @@ import type { FakePlayer, FakeRoomOptions } from './fakeGameRoom';
 
 /**
  * Rooms of the three online card games, part-way through a match and at its end, as the backend writes them (the
- * strippable fields JSON-stringified). The log details are the engine's own English strings.
+ * strippable fields JSON-stringified). Their shape follows each game's `applyAction` engine in ./gameLogic (which the
+ * backend's handlers were ported from): its English log details, and a finished game as the engine leaves it — every
+ * player placed in the finishing order and the turn on the winner. Whether the backend then also marks the room
+ * `finished` is not known here, so each finished room can be had either way (`roomStatus`).
  */
 
 export const ME: FakePlayer = { id: 'p-me', name: 'Yudai' };
@@ -27,15 +30,18 @@ function filler(n: number, prefix: string) {
   return Array.from({ length: n }, (_, i) => ({ id: `${prefix}-${i}`, suit: 'S', rank: 2 + (i % 11) }));
 }
 
-function room(gameType: string, playerIdKey: string, gameState: Record<string, unknown>, status: 'playing' | 'finished' = 'playing'): FakeRoomOptions {
+export type RoomStatus = 'playing' | 'finished';
+
+function room(gameType: string, playerIdKey: string, gameState: Record<string, unknown>, status: RoomStatus = 'playing'): FakeRoomOptions {
   return { gameType, roomId: 'K7Q2', me: ME, playerIdKey, players: PLAYERS, gameState, status };
 }
 
 // ---------- Shichinarabe ----------
 
 function shichinarabeState(finished: boolean) {
+  // The game ends once every player has gone out or been eliminated, and by then the table is complete.
   const hands: Record<string, unknown[]> = finished
-    ? { 'p-me': [], 'p-aki': cards([['C', 2]]), 'p-ben': [], 'p-chi': cards([['H', 1], ['D', 13]]) }
+    ? { 'p-me': [], 'p-aki': [], 'p-ben': [], 'p-chi': [] }
     : {
       'p-me': cards([['S', 4], ['S', 10], ['S', 13], ['H', 3], ['H', 9], ['H', 12], ['D', 6], ['D', 11], ['C', 5], ['C', 8], ['C', 9], ['C', 1]]),
       'p-aki': filler(9, 'a'),
@@ -45,38 +51,39 @@ function shichinarabeState(finished: boolean) {
   const log = [
     { id: 'l1', type: 'start', playerId: 'p-aki', detail: 'Game started', timestamp: 1 },
     { id: 'l2', type: 'play', playerId: 'p-aki', card: { suit: 'S', rank: 8 }, timestamp: 2 },
-    { id: 'l3', type: 'pass', playerId: 'p-ben', passCount: 1, timestamp: 3 },
+    { id: 'l3', type: 'pass', playerId: 'p-ben', passCount: 2, timestamp: 3 },
     { id: 'l4', type: 'play', playerId: 'p-chi', card: { suit: 'H', rank: 6 }, timestamp: 4 },
     { id: 'l5', type: 'play', playerId: 'p-me', card: { suit: 'D', rank: 8 }, timestamp: 5 },
-    { id: 'l6', type: 'eliminate', playerId: 'p-ben', detail: 'Eliminated (pass limit)', timestamp: 6 },
-    { id: 'l7', type: 'play', playerId: 'p-ben', card: { suit: 'C', rank: 6 }, detail: 'Revealed on elimination', timestamp: 7 },
-    { id: 'l8', type: 'play', playerId: 'p-aki', card: { suit: 'D', rank: 9 }, timestamp: 8 },
+    { id: 'l6', type: 'pass', playerId: 'p-ben', passCount: 3, timestamp: 6 },
+    { id: 'l7', type: 'eliminate', playerId: 'p-ben', detail: 'Eliminated (pass limit)', timestamp: 6 },
+    { id: 'l8', type: 'play', playerId: 'p-ben', card: { suit: 'C', rank: 6 }, detail: 'Revealed on elimination', timestamp: 6 },
+    { id: 'l9', type: 'play', playerId: 'p-aki', card: { suit: 'D', rank: 9 }, timestamp: 8 },
   ];
-  if (finished) log.push({ id: 'l9', type: 'finish', playerId: 'p-me', detail: 'Game finished', timestamp: 9 });
+  if (finished) log.push({ id: 'l10', type: 'finish', playerId: 'p-me', detail: 'Game finished', timestamp: 9 });
   return {
     version: 1,
     playerOrder: ORDER,
-    currentTurnPlayerId: finished ? 'p-aki' : 'p-me',
+    currentTurnPlayerId: 'p-me',
     maxPasses: 3,
     finished,
     winnerId: finished ? 'p-me' : null,
     startedAt: 1,
     lastUpdate: 9,
     table: finished
-      ? { S: { low: 1, high: 13 }, H: { low: 2, high: 13 }, D: { low: 1, high: 12 }, C: { low: 3, high: 13 } }
+      ? { S: { low: 1, high: 13 }, H: { low: 1, high: 13 }, D: { low: 1, high: 13 }, C: { low: 1, high: 13 } }
       : { S: { low: 5, high: 9 }, H: { low: 4, high: 8 }, D: { low: 7, high: 10 }, C: { low: 6, high: 7 } },
     handsJson: JSON.stringify(hands),
     passCountsJson: JSON.stringify({ 'p-me': 1, 'p-aki': 0, 'p-ben': 3, 'p-chi': 2 }),
-    finishedOrderJson: JSON.stringify(finished ? ['p-me'] : []),
+    finishedOrderJson: JSON.stringify(finished ? ['p-me', 'p-chi', 'p-aki'] : []),
     eliminatedOrderJson: JSON.stringify(['p-ben']),
-    resultOrderJson: JSON.stringify(finished ? ['p-me', 'p-aki', 'p-chi', 'p-ben'] : []),
-    ranksJson: JSON.stringify(finished ? { 'p-me': 1, 'p-aki': 2, 'p-chi': 3, 'p-ben': 4 } : null),
+    resultOrderJson: JSON.stringify(finished ? ['p-me', 'p-chi', 'p-aki', 'p-ben'] : []),
+    ranksJson: JSON.stringify(finished ? { 'p-me': 1, 'p-chi': 2, 'p-aki': 3, 'p-ben': 4 } : null),
     logJson: JSON.stringify(log),
   };
 }
 
-export const shichinarabeRoom = (finished = false) =>
-  room('shichinarabe', 'shichinarabePlayerId', shichinarabeState(finished), finished ? 'finished' : 'playing');
+export const shichinarabeRoom = (finished = false, roomStatus: RoomStatus = finished ? 'finished' : 'playing') =>
+  room('shichinarabe', 'shichinarabePlayerId', shichinarabeState(finished), roomStatus);
 
 // ---------- Daifugo ----------
 
@@ -102,8 +109,8 @@ function daifugoState(finished: boolean) {
     version: 2,
     round: 1,
     playerOrder: ORDER,
-    currentTurnPlayerId: finished ? 'p-chi' : 'p-me',
-    lastPlayedBy: 'p-aki',
+    currentTurnPlayerId: 'p-me',
+    lastPlayedBy: finished ? 'p-ben' : 'p-aki',
     finished,
     winnerId: finished ? 'p-me' : null,
     startDaifugoId: null,
@@ -119,21 +126,23 @@ function daifugoState(finished: boolean) {
       kind: 'group', cards: cards([['S', 8], ['H', 8]]), count: 2, rankKey: 8, signature: null, playedBy: 'p-aki',
     }),
     passesJson: JSON.stringify(finished ? [] : ['p-ben']),
-    finishedOrderJson: JSON.stringify(finished ? ['p-me', 'p-aki', 'p-ben'] : []),
+    // The engine adds the last player left to the order when the round ends.
+    finishedOrderJson: JSON.stringify(finished ? ['p-me', 'p-aki', 'p-ben', 'p-chi'] : []),
     forbiddenFinishersJson: JSON.stringify([]),
     ranksJson: JSON.stringify(finished ? { 'p-me': 'daifugo', 'p-aki': 'fugo', 'p-ben': 'hinmin', 'p-chi': 'daihinmin' } : null),
     logJson: JSON.stringify(log),
   };
 }
 
-export const daifugoRoom = (finished = false) =>
-  room('daifugo', 'daifugoPlayerId', daifugoState(finished), finished ? 'finished' : 'playing');
+export const daifugoRoom = (finished = false, roomStatus: RoomStatus = finished ? 'finished' : 'playing') =>
+  room('daifugo', 'daifugoPlayerId', daifugoState(finished), roomStatus);
 
 // ---------- Doubt ----------
 
 function doubtState(finished: boolean, phase: 'play' | 'challenge' = 'play') {
   const hands: Record<string, unknown[]> = finished
-    ? { 'p-me': [], 'p-aki': filler(4, 'a'), 'p-ben': [], 'p-chi': filler(9, 'c') }
+    // The game ends when one player is left holding cards.
+    ? { 'p-me': [], 'p-aki': filler(4, 'a'), 'p-ben': [], 'p-chi': [] }
     : {
       'p-me': cards([['S', 1], ['H', 1], ['D', 3], ['C', 4], ['S', 5], ['H', 6], ['D', 7], ['C', 8], ['S', 9], ['H', 10], ['D', 11], ['C', 12], ['S', 13], ['H', 2]]),
       'p-aki': filler(12, 'a'),
@@ -149,8 +158,8 @@ function doubtState(finished: boolean, phase: 'play' | 'challenge' = 'play') {
     { id: 'l6', type: 'accept', playerId: 'p-me', detail: 'Auto-accepted (no challengers)', timestamp: 6 },
   ];
   if (finished) {
-    log.push({ id: 'l7', type: 'resolve', playerId: 'p-me', detail: 'Player finished', timestamp: 7 });
-    log.push({ id: 'l8', type: 'finish', playerId: 'p-chi', detail: 'Game finished', timestamp: 8 });
+    log.push({ id: 'l7', type: 'resolve', playerId: 'p-chi', detail: 'Player finished', timestamp: 7 });
+    log.push({ id: 'l8', type: 'finish', playerId: 'p-me', detail: 'Game finished', timestamp: 8 });
   }
   const pendingClaim = phase === 'challenge'
     ? { playerId: 'p-chi', declaredRank: 13, cardIds: ['c-1', 'c-2'], cardCount: 2, wentOut: false, timestamp: 5 }
@@ -168,14 +177,14 @@ function doubtState(finished: boolean, phase: 'play' | 'challenge' = 'play') {
     handsJson: JSON.stringify(hands),
     pileJson: JSON.stringify(finished ? [] : filler(7, 'pile')),
     pendingClaimJson: JSON.stringify(pendingClaim),
-    finishedOrderJson: JSON.stringify(finished ? ['p-me', 'p-ben'] : []),
-    ranksJson: JSON.stringify(finished ? { 'p-me': 1, 'p-ben': 2, 'p-aki': 3, 'p-chi': 4 } : null),
+    finishedOrderJson: JSON.stringify(finished ? ['p-me', 'p-ben', 'p-chi', 'p-aki'] : []),
+    ranksJson: JSON.stringify(finished ? { 'p-me': 1, 'p-ben': 2, 'p-chi': 3, 'p-aki': 4 } : null),
     logJson: JSON.stringify(log),
   };
 }
 
-export const doubtRoom = (finished = false, phase: 'play' | 'challenge' = 'play') =>
-  room('doubt', 'doubtPlayerId', doubtState(finished, phase), finished ? 'finished' : 'playing');
+export const doubtRoom = (finished = false, phase: 'play' | 'challenge' = 'play', roomStatus: RoomStatus = finished ? 'finished' : 'playing') =>
+  room('doubt', 'doubtPlayerId', doubtState(finished, phase), roomStatus);
 
 // ---------- getting there ----------
 
@@ -194,4 +203,17 @@ export async function enterOnlineMatch(
   await page.getByPlaceholder(labels.yourName, { exact: true }).fill(ME.name);
   await page.getByPlaceholder(labels.roomPassword, { exact: true }).fill('pass');
   await page.getByRole('button', { name: labels.create, exact: true }).click();
+}
+
+/** From the game's page, into a room as a guest: the online button, then the lobby's "join room" with the code. */
+export async function joinOnlineMatch(
+  page: Page,
+  labels: { online: string; joinRoom: string; yourName: string; roomCode: string; roomPassword: string; join: string },
+): Promise<void> {
+  await page.getByRole('button', { name: labels.online, exact: true }).click();
+  await page.getByRole('button', { name: labels.joinRoom, exact: true }).click();
+  await page.getByPlaceholder(labels.yourName, { exact: true }).fill(ME.name);
+  await page.getByPlaceholder(labels.roomCode, { exact: true }).fill('K7Q2');
+  await page.getByPlaceholder(labels.roomPassword, { exact: true }).fill('pass');
+  await page.getByRole('button', { name: labels.join, exact: true }).click();
 }

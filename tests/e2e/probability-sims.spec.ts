@@ -13,16 +13,22 @@ async function open(page: Page, path: string, language: 'en' | 'ja' = 'en') {
   await arrived(page);
 }
 
-/** What has keyboard focus, as its visible text. */
-const focusedText = (page: Page) => page.evaluate(() => (document.activeElement?.textContent ?? '').trim());
+/** What has keyboard focus, as its visible text; empty when nothing does (the focus is on the page itself). */
+const focusedText = (page: Page) =>
+  page.evaluate(() => (document.activeElement && document.activeElement !== document.body ? (document.activeElement.textContent ?? '').trim() : ''));
 
 const banditPlay = (page: Page) => page.getByTestId('bandit-panel-play');
 const banditArms = (page: Page) => page.getByTestId('bandit-arms').getByRole('button');
 
-/** Sets the bandit to its five arms, retrying until hydration has attached the handlers. */
+/**
+ * Sets the bandit to its five arms, retrying until hydration has attached the handlers. Each try goes through 4: a
+ * 5 typed before hydration stays in the field, and filling the same 5 again is no change React would hear.
+ */
 async function fiveArms(page: Page) {
+  const arms = banditPlay(page).getByRole('spinbutton', { name: 'Arms K' });
   await expect(async () => {
-    await banditPlay(page).getByRole('spinbutton', { name: 'Arms K' }).fill('5', { timeout: 1_000 });
+    await arms.fill('4', { timeout: 1_000 });
+    await arms.fill('5', { timeout: 1_000 });
     await expect(banditArms(page)).toHaveCount(5, { timeout: 1_000 });
   }).toPass({ timeout: 20_000 });
 }
@@ -118,8 +124,11 @@ test('kelly: Enter on FLIP keeps flipping without tabbing back to it', async ({ 
   const play = page.locator('#kelly-panel-play');
   const flips = play.getByTestId('kelly-flips');
   const flip = play.getByRole('button', { name: 'FLIP', exact: true });
+  // The first flip by the keyboard as well: Safari (WebKit) does not focus a button that is clicked, so a click would
+  // leave the Enters below on the page instead of on FLIP.
   await expect(async () => {
-    await flip.click({ timeout: 1_000 });
+    await flip.focus({ timeout: 1_000 });
+    await page.keyboard.press('Enter');
     await expect(flips).toHaveText('1 / 300', { timeout: 2_000 });
   }).toPass({ timeout: 20_000 });
 
@@ -138,8 +147,10 @@ test('petersburg: Enter on "Flip once" keeps playing, and the record survives th
   const flipOnce = play.getByRole('button', { name: /Flip once/ });
   const lastGame = play.getByText(/^Last game:/);
   const gamesPlayed = play.locator('div').filter({ hasText: /^Games played\d+$/ });
+  // Played from the keyboard: Safari (WebKit) does not focus a button that is clicked.
   await expect(async () => {
-    await flipOnce.click({ timeout: 1_000 });
+    await flipOnce.focus({ timeout: 1_000 });
+    await page.keyboard.press('Enter');
     await expect(lastGame).toBeVisible({ timeout: 6_000 });
   }).toPass({ timeout: 25_000 });
   await expect(flipOnce).toBeVisible();

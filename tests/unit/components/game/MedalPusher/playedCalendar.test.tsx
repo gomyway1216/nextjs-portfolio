@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 
 import { PlayedCalendar, PlayedCalendarView } from '@/components/game/MedalPusher/PlayedCalendar';
 import { RecordsView } from '@/components/game/MedalPusher/RecordsTab';
-import { SHEET_WEEKS, WEEK_DAYS, monthOf, pickOf, pickedIn, sheetOf, shownMonth, spanOf, stepMonth } from '@/components/game/MedalPusher/playedCalendar';
+import { SHEET_WEEKS, WEEK_DAYS, monthOf, pickOf, pickedIn, sheetOf, shownMonth, spanOf, stepMonth } from '@/components/game/MedalPusher/calendarSheet';
 import { LIMITS, claim, clearBook, countDays, createBook, mergeBooks, parseBook, record, serializeBook, viewOf, type Day, type RecordBook } from '@/components/game/MedalPusher/records';
 import { WAITING, type RecordsState } from '@/components/game/MedalPusher/recordsStore';
 import { getRecordStrings } from '@/components/game/MedalPusher/recordsStrings';

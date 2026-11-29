@@ -12,7 +12,13 @@ const t = getStrings('en');
 async function openBoard(page: Page, grid: string, cards: number) {
   await page.goto('/games/memory-battle');
   await arrived(page);
-  await page.getByRole('button', { name: grid }).click();
+  // Until the grid takes the click: on a slow runner (WebKit on macOS) a click before the page is hydrated is lost, and
+  // START then deals the default 4×4.
+  const gridButton = page.getByRole('button', { name: grid });
+  await expect(async () => {
+    await gridButton.click({ timeout: 1_000 });
+    await expect(gridButton).toHaveAttribute('aria-pressed', 'true', { timeout: 1_000 });
+  }).toPass({ timeout: 20_000 });
   await page.getByRole('button', { name: t.startLabel }).click();
   await expect(page.getByTestId('mb-card')).toHaveCount(cards);
 }

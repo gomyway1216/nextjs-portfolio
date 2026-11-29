@@ -12,7 +12,11 @@ const hand = (page: Page) => page.getByTestId('daifugo-hand');
 async function startRound(page: Page, ais: number) {
   await page.goto('/games/daifugo');
   await arrived(page);
-  await page.getByRole('button', { name: /Play vs AI/ }).click();
+  // Until the mode button takes the click: on a slow runner (WebKit on macOS) a click before the page is hydrated is lost.
+  await expect(async () => {
+    await page.getByRole('button', { name: /Play vs AI/ }).click({ timeout: 1_000 });
+    await expect(page.getByRole('combobox')).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
   await page.getByRole('combobox').selectOption(String(ais));
   await page.getByRole('button', { name: 'Start Game' }).click();
   await expect(hand(page)).toBeVisible();

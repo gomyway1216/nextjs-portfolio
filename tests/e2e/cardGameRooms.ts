@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 import type { FakePlayer, FakeRoomOptions } from './fakeGameRoom';
 
@@ -198,8 +198,13 @@ export async function enterOnlineMatch(
   page: Page,
   labels: { online: string; createRoom: string; yourName: string; roomPassword: string; create: string },
 ): Promise<void> {
-  await page.getByRole('button', { name: labels.online, exact: true }).click();
-  await page.getByRole('button', { name: labels.createRoom, exact: true }).click();
+  // Until the mode button takes the click: on a slow runner (WebKit on macOS) a click before the page is hydrated is lost.
+  const createRoom = page.getByRole('button', { name: labels.createRoom, exact: true });
+  await expect(async () => {
+    await page.getByRole('button', { name: labels.online, exact: true }).click({ timeout: 1_000 });
+    await expect(createRoom).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
+  await createRoom.click();
   await page.getByPlaceholder(labels.yourName, { exact: true }).fill(ME.name);
   await page.getByPlaceholder(labels.roomPassword, { exact: true }).fill('pass');
   await page.getByRole('button', { name: labels.create, exact: true }).click();

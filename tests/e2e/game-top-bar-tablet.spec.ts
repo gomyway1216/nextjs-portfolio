@@ -25,8 +25,13 @@ const games: Game[] = [
     slug: 'daifugo',
     start: async (page, language) => {
       const ja = language === 'ja';
-      await page.getByRole('button', { name: ja ? 'AI対戦 (3〜6人)' : 'Play vs AI (3–6 players)', exact: true }).click();
-      await page.getByRole('button', { name: ja ? 'ゲーム開始' : 'Start Game', exact: true }).click();
+      const startGame = page.getByRole('button', { name: ja ? 'ゲーム開始' : 'Start Game', exact: true });
+      // Until the mode button takes the click: on a slow runner (WebKit on macOS) a click before the page is hydrated is lost.
+      await expect(async () => {
+        await page.getByRole('button', { name: ja ? 'AI対戦 (3〜6人)' : 'Play vs AI (3–6 players)', exact: true }).click({ timeout: 1_000 });
+        await expect(startGame).toBeVisible({ timeout: 2_000 });
+      }).toPass({ timeout: 20_000 });
+      await startGame.click();
     },
     // The longest badge of the games: the number of AI players and the difficulty.
     extraText: { ja: /AI ×\d · \S+/, en: /AI ×\d · \S+/ },

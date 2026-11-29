@@ -56,7 +56,10 @@ test('Birthday Paradox does not call a 99.99997% chance 100%, and keeps its deal
   await open(page, '/games/birthday-paradox', 'en', baseURL);
   const play = page.locator('#bp-panel-play');
   const slider = play.getByRole('slider');
+  // Each try goes through 99: a 100 set before hydration stays on the slider, and setting the same 100 again is no
+  // change React would hear.
   await expect(async () => {
+    await slider.fill('99');
     await slider.fill('100');
     await expect(play.getByText('n = 100').first()).toBeVisible({ timeout: 1_000 });
   }).toPass({ timeout: 20_000 });

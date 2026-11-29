@@ -340,14 +340,26 @@ test('shooting-gallery: the day’s bonus taken at the medal center in another t
 /** A phone, in a language, with the floor faked; with less motion asked for when `calm`. */
 const focused = (page: Page) => page.evaluate(() => `${document.activeElement?.getAttribute('data-testid')} ${document.activeElement?.getAttribute('aria-disabled')}`);
 
-test('shooting-gallery: a play fired with the mouse leaves the focus on FIRE, which is off: Space or Enter held there starts the next play, six medals a press, and fires no cork', async ({ page }) => {
+test('shooting-gallery: a play fired with the mouse leaves the focus on FIRE, which is off: Space or Enter held there starts the next play, six medals a press, and fires no cork', async ({ page, browserName }) => {
   test.setTimeout(120_000);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await openStall(page);
-  /** Fires the play under way out with the mouse on FIRE, as a player with a mouse does: the last click leaves the focus there. */
+  /**
+   * Fires the play under way out with the mouse on FIRE, as a player with a mouse does: the last click leaves the focus
+   * there. Safari (WebKit) does not focus a button that is clicked, so there a player only ends up on an off FIRE from
+   * the keyboard: FIRE is focused and pressed with Enter instead, which leaves the focus in the same place.
+   */
   const fireOut = async () => {
+    const fire = page.getByTestId('sht-fire');
     await expect(async () => {
-      if ((await machine(page).getAttribute('data-phase')) === 'aim') await page.getByTestId('sht-fire').click();
+      if ((await machine(page).getAttribute('data-phase')) === 'aim') {
+        if (browserName === 'webkit') {
+          await fire.focus();
+          await page.keyboard.press('Enter');
+        } else {
+          await fire.click();
+        }
+      }
       expect(await machine(page).getAttribute('data-phase')).toBe('idle');
     }).toPass({ timeout: 50_000, intervals: [150] });
     expect(await focused(page)).toBe('sht-fire true');

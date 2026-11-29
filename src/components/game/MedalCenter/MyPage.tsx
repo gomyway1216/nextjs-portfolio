@@ -16,6 +16,7 @@ import { COUNTER_PLACES, FLOOR, MedalStack } from './MedalCenter';
 import { DottedParts } from './KeysHint';
 import { getMyPageStrings, type MyPageStrings } from './myPageStrings';
 import { MEDAL_CENTER_PATH, MEDAL_PUSHER_PATH } from './paths';
+import selectStyles from '../common/select.module.css';
 import styles from './MyPage.module.css';
 
 /** How many entries the history lists at first, and how many more each press of "Show more" adds. */
@@ -520,7 +521,7 @@ const HistorySection = ({ doc, since, t, f, nameOf, listing }: { doc: History | 
         </label>
         <select
           id={filterId}
-          className={styles.filterSelect}
+          className={`${styles.filterSelect} ${selectStyles.select}`}
           data-testid="mypage-filter"
           value={chosen}
           disabled={machines.length === 0}

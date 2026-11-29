@@ -316,14 +316,26 @@ test('the day’s bonus taken at the medal center in another tab while the medal
 /** A phone, in a language, with the floor faked. */
 const focused = (page: Page) => page.evaluate(() => `${document.activeElement?.getAttribute('data-testid')} ${document.activeElement?.getAttribute('aria-disabled')}`);
 
-test('a play flicked with the mouse leaves the focus on the lever, which is off: Enter and Space there drop the next medal, one medal a press', async ({ page }) => {
+test('a play flicked with the mouse leaves the focus on the lever, which is off: Enter and Space there drop the next medal, one medal a press', async ({ page, browserName }) => {
   test.setTimeout(90_000);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await openMaze(page);
-  /** Plays the play under way out with the mouse on the lever, as a player with a mouse does: the last click leaves the focus there. */
+  /**
+   * Plays the play under way out with the mouse on the lever, as a player with a mouse does: the last click leaves the
+   * focus there. Safari (WebKit) does not focus a button that is clicked, so there a player only ends up on an off lever
+   * from the keyboard: the lever is focused and pressed with Enter instead, which leaves the focus in the same place.
+   */
   const flickOut = async () => {
+    const lever = page.getByTestId('cm-lever');
     await expect(async () => {
-      if ((await machine(page).getAttribute('data-phase')) === 'wait') await page.getByTestId('cm-lever').click();
+      if ((await machine(page).getAttribute('data-phase')) === 'wait') {
+        if (browserName === 'webkit') {
+          await lever.focus();
+          await page.keyboard.press('Enter');
+        } else {
+          await lever.click();
+        }
+      }
       expect(await machine(page).getAttribute('data-phase')).toBe('idle');
     }).toPass({ timeout: 40_000, intervals: [150] });
     expect(await focused(page)).toBe('cm-lever true');

@@ -7,7 +7,7 @@ import { getStrings } from '@/components/game/SmartBall/i18n';
 import { parsePlay, playId, playOfRecord, serializePlay, type PlayRecord } from '@/components/game/SmartBall/medalTable';
 import { PlayTab } from '@/components/game/SmartBall/PlayTab';
 import { ShotCard } from '@/components/game/SmartBall/ShotCard';
-import { cardOf, cellsOf } from '@/components/game/SmartBall/shotCard';
+import { cardOf, cellsOf } from '@/components/game/SmartBall/shotRows';
 import { createI18nInstance } from '@/lib/i18n';
 
 const render = (node: React.ReactNode, lang: 'en' | 'ja' = 'en') => renderToStaticMarkup(<I18nextProvider i18n={createI18nInstance(lang)}>{node}</I18nextProvider>);

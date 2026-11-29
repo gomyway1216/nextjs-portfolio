@@ -3,7 +3,7 @@
 import { useMemo } from 'react';
 import type { MarblePlay } from './engine';
 import type { SmartBallStrings } from './i18n';
-import { cardOf, cellsOf } from './shotCard';
+import { cardOf, cellsOf } from './shotRows';
 import styles from './SmartBall.module.css';
 
 export interface ShotCardProps {

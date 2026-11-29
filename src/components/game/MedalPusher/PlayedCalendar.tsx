@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useGameLanguage } from '../contexts/GameLanguageContext';
-import { SHEET_WEEKS, WEEK_DAYS, pickOf, pickedIn, sheetOf, shownMonth, spanOf, stepMonth, type Month, type Pick } from './playedCalendar';
+import { SHEET_WEEKS, WEEK_DAYS, pickOf, pickedIn, sheetOf, shownMonth, spanOf, stepMonth, type Month, type Pick } from './calendarSheet';
 import { LIMITS, type Day, type DaySet } from './records';
 import type { RecordsState } from './recordsStore';
 import { getRecordStrings } from './recordsStrings';

@@ -20,10 +20,15 @@ const focusedText = (page: Page) =>
 const banditPlay = (page: Page) => page.getByTestId('bandit-panel-play');
 const banditArms = (page: Page) => page.getByTestId('bandit-arms').getByRole('button');
 
-/** Sets the bandit to its five arms, retrying until hydration has attached the handlers. */
+/**
+ * Sets the bandit to its five arms, retrying until hydration has attached the handlers. Each try goes through 4: a
+ * 5 typed before hydration stays in the field, and filling the same 5 again is no change React would hear.
+ */
 async function fiveArms(page: Page) {
+  const arms = banditPlay(page).getByRole('spinbutton', { name: 'Arms K' });
   await expect(async () => {
-    await banditPlay(page).getByRole('spinbutton', { name: 'Arms K' }).fill('5', { timeout: 1_000 });
+    await arms.fill('4', { timeout: 1_000 });
+    await arms.fill('5', { timeout: 1_000 });
     await expect(banditArms(page)).toHaveCount(5, { timeout: 1_000 });
   }).toPass({ timeout: 20_000 });
 }

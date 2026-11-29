@@ -99,7 +99,7 @@ test('all in ends at the first tails, or at the cap after four heads', async ({ 
     expect(flips.length).toBe(firstTails + 1);
     expect(firstTails).toBeLessThan(4);
     await expect(bankroll(page)).toHaveText('$0.00');
-    await expect(play(page).getByTestId('kelly-message')).toContainText(`Bust after ${flips.length} flips.`);
+    await expect(play(page).getByTestId('kelly-message')).toContainText(`Bust after ${flips.length} ${flips.length === 1 ? 'flip' : 'flips'}.`);
   } else {
     expect(flips).toEqual([true, true, true, true]);
     await expect(bankroll(page)).toHaveText('$250.00');

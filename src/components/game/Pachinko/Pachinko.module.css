@@ -942,6 +942,14 @@
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
+/* A hit played out while the page was away: beside the visit's figures, the width of the panel. */
+.statList .awayRow {
+  grid-column: 1 / -1;
+}
+.statList .awayRow dd {
+  flex: none;
+  white-space: nowrap;
+}
 
 /* The data counter: the spins since the last hit in large figures, and where the balls went. */
 .dataSince {

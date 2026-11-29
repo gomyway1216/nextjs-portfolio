@@ -21,6 +21,8 @@ const enMedals = (n: number) => `${n.toLocaleString('en-US')} ${n === 1 ? 'medal
 const jaMedals = (n: number) => `${n.toLocaleString('ja-JP')}枚`;
 const enBalls = (n: number) => `${n.toLocaleString('en-US')} ${n === 1 ? 'ball' : 'balls'}`;
 const jaBalls = (n: number) => `${n.toLocaleString('ja-JP')}玉`;
+/** A count of balls gained or lost, signed as the other medal machines sign theirs: +12, −12 (a minus sign), ±0. */
+const signed = (n: number, locale: string) => (n > 0 ? '+' : n < 0 ? '−' : '±') + Math.abs(n).toLocaleString(locale);
 
 /** A hit's kind, in a few words: "4R · ST". */
 const enKind = (kind: HitKind) => `${kind.rounds}R · ${kind.after === 'st' ? 'ST' : 'quick spins'}`;
@@ -147,6 +149,8 @@ const en = {
   hits: 'Hits',
   cameBack: 'Balls came back',
   perfectBack: 'Perfect play brings back',
+  awayPlayed: 'Hit played out while away',
+  awayPlayedValue: (rounds: number, balls: number) => `${rounds}R (net ${signed(balls, 'en-US')} ${Math.abs(balls) === 1 ? 'ball' : 'balls'})`,
   keysHint: 'Keys: Space held fires · ← → turn the handle · L lends · C counts · S skips',
   notMoney: NOT_MONEY.en,
   centerNote: 'Your medals are the medal center’s, shared by every machine there.',
@@ -320,6 +324,8 @@ const ja: PachinkoStrings = {
   hits: `大当たり${B}回数`,
   cameBack: `戻った${B}割合`,
   perfectBack: `いちばん${B}上手な${B}打ち方の${B}戻り`,
+  awayPlayed: `離席中に${B}消化した${B}大当たり`,
+  awayPlayedValue: (rounds: number, balls: number) => `${rounds}R（持ち玉${signed(balls, 'ja-JP')}玉）`,
   keysHint: 'キー：Space を押している間発射・← → でハンドルを回す・L で玉貸し・C で計数・S でスキップ',
   notMoney: NOT_MONEY.ja,
   centerNote: '持ちメダルはメダルゲームセンターのもので、どのマシンでも同じメダルで遊べます。',

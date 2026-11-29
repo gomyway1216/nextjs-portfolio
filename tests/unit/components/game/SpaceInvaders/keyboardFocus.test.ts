@@ -78,7 +78,8 @@ describe('multiplayer lobby strings', () => {
 
   it('has every lobby string in both languages, and none of the Japanese ones left in English', () => {
     for (const key of Object.keys(en) as (keyof typeof en)[]) {
-      if (key === 'errors') continue;
+      // The error messages and the HTTP status line are checked in lobbyErrors.test.ts.
+      if (key === 'errors' || key === 'httpError') continue;
       expect(ja[key], key).toBeTruthy();
       expect(ja[key], key).not.toBe(en[key]);
       expect(ja[key] as string, key).not.toMatch(/[A-Za-z]{3,}/);

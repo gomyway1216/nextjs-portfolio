@@ -4,8 +4,9 @@
  *
  * A slot is written down in this visit's figures and its data counter once, whichever way it leaves the queue: shown
  * as its moment comes (`next`), or cut short with the rest (`flush`: a skip, the card given up or come back). Only a
- * reset of the medals drops slots unwritten (`discard`). Nothing here is read by the rules, the draw or the medals,
- * and nothing is kept between visits.
+ * reset of the medals drops slots unwritten (`discard`). A hit played out while the page was away never passes through
+ * the queue: it is tallied on its own (`addAway`). Nothing here is read by the rules, the draw or the medals, and
+ * nothing is kept between visits.
  */
 
 import { counted, type DataCounter } from './dataCounter';
@@ -29,6 +30,25 @@ export interface SessionStats {
   hits: number;
 }
 export const EMPTY_STATS: SessionStats = { lent: 0, counted: 0, fired: 0, paid: 0, spins: 0, hits: 0 };
+
+/**
+ * The hits this visit was told were played out while the page was away (medalTable `AwayNote`): by this page as it
+ * gave up the card in the middle of a hit, or by a page before it that was reloaded or killed in one. `rounds` is each
+ * hit's rounds (the note's, whole hits); `balls` what the tray gained by them, the balls paid less the balls fired.
+ * None of those balls is in the visit's figures (they were never shown slot by slot): they are shown beside them,
+ * so that the balls lent, fired, paid and counted, and these, come to what the tray holds.
+ */
+export interface AwayTally {
+  rounds: number;
+  balls: number;
+}
+export const NO_AWAY: AwayTally = { rounds: 0, balls: 0 };
+
+/** The tally with a note of rounds played out while away added: each note once, as the page is told of it. */
+export function addAway(tally: AwayTally, note: { rounds: number; balls: number } | null | undefined): AwayTally {
+  if (!note || note.rounds <= 0) return tally;
+  return { rounds: tally.rounds + note.rounds, balls: tally.balls + note.balls };
+}
 
 /** Where a slot is written down: this visit's figures and its data counter, each changed from what it was. */
 export interface VisitBook {

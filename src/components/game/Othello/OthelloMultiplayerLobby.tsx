@@ -6,7 +6,7 @@
 
 import React,{ useState } from 'react';
 import { useGameLanguage } from '../contexts/GameLanguageContext';
-import { getOthelloStrings } from './i18n';
+import { getOthelloStrings, othelloLobbyError } from './i18n';
 import { BLACK } from './types';
 import { UseOthelloMultiplayerReturn } from './useOthelloMultiplayer';
 
@@ -23,9 +23,7 @@ export function OthelloMultiplayerLobby({
   const { language } = useGameLanguage();
   const strings = getOthelloStrings(language);
   const t = strings.lobby;
-  // The server's own messages are passed through as they are.
-  const lobbyError = (message: string) =>
-    Object.prototype.hasOwnProperty.call(t.errors, message) ? t.errors[message] : message;
+  const lobbyError = (message: string) => othelloLobbyError(t, message);
   const [mode, setMode] = useState<'menu' | 'create' | 'join'>('menu');
   const [playerName, setPlayerName] = useState('');
   const [password, setPassword] = useState('');

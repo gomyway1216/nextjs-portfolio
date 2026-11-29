@@ -88,8 +88,12 @@ interface SpaceInvadersStrings {
     creatingRoom: string;
     joiningRoom: string;
     startingGame: string;
-    /** The lobby's own (client-side) error messages, keyed by their English text. */
+    /** The room's error messages, keyed by their English text: the lobby's own, and the fixed ones the room server returns. */
     errors: Record<string, string>;
+    /** A room server reply that was not JSON, by its HTTP status. */
+    httpError: (status: string) => string;
+    /** The room server's refusal of a request it could not tie to a signed-in (or anonymous) player: "Unauthorized: …". */
+    unauthorized: string;
   };
 }
 
@@ -184,7 +188,15 @@ const STRINGS: Record<GameLanguage, SpaceInvadersStrings> = {
       creatingRoom: 'Creating room...',
       joiningRoom: 'Joining room...',
       startingGame: 'Starting game...',
-      errors: {},
+      errors: {
+        'Room not found': 'No room has that code.',
+        'Incorrect password': "That password doesn't match the room.",
+        'Game already in progress': 'That game has already started.',
+        'Room is full': 'That room is full.',
+        'Missing required fields': 'Fill in every field first.',
+      },
+      httpError: (status) => `The server replied with an error (HTTP ${status}).`,
+      unauthorized: "The server couldn't confirm who you are. Reload the page and try again.",
     },
   },
   ja: {
@@ -282,11 +294,32 @@ const STRINGS: Record<GameLanguage, SpaceInvadersStrings> = {
         'Failed to create room': 'ルームを作成できませんでした',
         'Failed to join room': 'ルームに参加できませんでした',
         'Network error': '通信エラーが発生しました',
+        'Room not found': 'このコードのルームは見つかりません',
+        'Incorrect password': 'パスワードが違います',
+        'Game already in progress': 'このルームではもうゲームが始まっています',
+        'Room is full': 'このルームは満員です',
+        'Missing required fields': 'すべての項目を入力してください',
       },
+      httpError: (status) => `サーバーでエラーが発生しました（HTTP ${status}）`,
+      unauthorized: 'サーバーで本人確認ができませんでした。ページを再読み込みしてもう一度お試しください',
     },
   },
 };
 
 export function getSpaceInvadersStrings(language: GameLanguage): SpaceInvadersStrings {
   return STRINGS[language] ?? STRINGS.en;
+}
+
+/**
+ * A room error as the lobby shows it, in the page's language. The room server's replies are a fixed set of English
+ * messages (`src/lib/gameRoom.ts`, the room API routes, the `gameAction` function's "Unauthorized: …" refusal, and
+ * `gameActionClient`'s `HTTP <status>` for a reply that was not JSON); the ones the lobby knows are translated, and
+ * anything else is shown as the server wrote it.
+ */
+export function spaceInvadersLobbyError(lobby: SpaceInvadersStrings['lobby'], message: string): string {
+  if (Object.prototype.hasOwnProperty.call(lobby.errors, message)) return lobby.errors[message];
+  const http = /^HTTP (\d{3})$/.exec(message);
+  if (http) return lobby.httpError(http[1]);
+  if (/^Unauthorized\b/.test(message)) return lobby.unauthorized;
+  return message;
 }

@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { EMPTY_COUNTER, counted, landed, type DataCounter } from '@/components/game/Pachinko/dataCounter';
-import { EMPTY_STATS, createDueQueue, writeDown, type Due, type SessionStats, type VisitBook } from '@/components/game/Pachinko/dueTally';
-import { BEST_LEFT, SLOT_MS, drawBall, newMachine, type BallDraw } from '@/components/game/Pachinko/engine';
+import { EMPTY_STATS, NO_AWAY, addAway, createDueQueue, writeDown, type AwayTally, type Due, type SessionStats, type VisitBook } from '@/components/game/Pachinko/dueTally';
+import { BALLS_PER_MEDAL, BEST_LEFT, BEST_RIGHT, LEND_BALLS, LEND_MEDALS, SLOT_MS, attackerOpen, drawBall, newMachine, type BallDraw } from '@/components/game/Pachinko/engine';
+import { getStrings } from '@/components/game/Pachinko/i18n';
 import { PACHINKO_GAME, createTable, type SessionRecord, type Slot, type Table } from '@/components/game/Pachinko/medalTable';
 import { FLIGHT_MS } from '@/components/game/Pachinko/scene';
 import type { Seat } from '@/components/game/MedalCenter/bank';
@@ -29,6 +30,7 @@ const HIT = ball(0, 0, 10, 0, 12_345);
 function machineOn(page: FakePage) {
   const due = createDueQueue();
   let stats: SessionStats = EMPTY_STATS;
+  let away: AwayTally = NO_AWAY;
   let counter: DataCounter = EMPTY_COUNTER;
   const book: VisitBook = {
     stats: (change) => {
@@ -60,9 +62,15 @@ function machineOn(page: FakePage) {
   const showNow = () => due.flush(tally);
   const open = () => {
     calls.push('open');
-    session = table.open();
+    const found = table.open();
+    session = found;
     reopen = false;
     reread = false;
+    if (found?.away) {
+      away = addAway(away, found.away);
+      table.told();
+      session = table.session();
+    }
     showNow();
   };
   const resume = () => {
@@ -78,6 +86,7 @@ function machineOn(page: FakePage) {
     session = null;
     counter = EMPTY_COUNTER;
     stats = EMPTY_STATS;
+    away = NO_AWAY;
     showNow();
     page.bank.restarted(PACHINKO_GAME);
     reopen = true;
@@ -114,6 +123,8 @@ function machineOn(page: FakePage) {
     calls,
     ran,
     stats: () => stats,
+    away: () => away,
+    session: () => session,
     counter: () => counter,
     lend(draws: BallDraw[]) {
       const outcome = table.lend(draws);
@@ -324,5 +335,98 @@ describe('the queue of slots to be shown', () => {
     writeDown(slot(0), book);
     expect(book.stats).not.toHaveBeenCalled();
     expect(book.counter).not.toHaveBeenCalled();
+  });
+});
+
+describe('a hit played out while the page was away', () => {
+  it('adds each note once, and nothing for none', () => {
+    expect(addAway(NO_AWAY, null)).toBe(NO_AWAY);
+    expect(addAway(NO_AWAY, undefined)).toBe(NO_AWAY);
+    expect(addAway(NO_AWAY, { rounds: 0, balls: 0 })).toBe(NO_AWAY);
+    // A malformed note (read back from stored play) never puts NaN in the row.
+    expect(addAway(NO_AWAY, { balls: 5 } as unknown as { rounds: number; balls: number })).toBe(NO_AWAY);
+    expect(addAway(NO_AWAY, { rounds: Number.NaN, balls: 5 })).toBe(NO_AWAY);
+    expect(addAway(NO_AWAY, { rounds: 4 } as unknown as { rounds: number; balls: number })).toEqual({ rounds: 4, balls: 0 });
+    const one = addAway(NO_AWAY, { rounds: 4, balls: 315 });
+    expect(one).toEqual({ rounds: 4, balls: 315 });
+    expect(addAway(one, { rounds: 10, balls: 900 })).toEqual({ rounds: 14, balls: 1_215 });
+    expect(NO_AWAY).toEqual({ rounds: 0, balls: 0 });
+  });
+
+  /** A page in the middle of a hit's first round, a few balls into the open attacker at strength 6, some still in flight. */
+  async function inAHit() {
+    const { browser, page, machine } = await threeInFlight([HIT, MISS, MISS]);
+    for (let guard = 0; guard < 2_000 && !attackerOpen(machine.session()!.machine); guard++) machine.slot(null);
+    expect(attackerOpen(machine.session()!.machine)).toBe(true);
+    for (let i = 0; i < 4; i++) machine.slot(BEST_RIGHT);
+    expect(machine.session()!.machine.bonus?.count).toBeGreaterThan(0);
+    machine.frame(FLIGHT_MS * 2);
+    return { browser, page, machine };
+  }
+
+  /** The balls in the tray by this visit's figures and the hits played out while away: lent, less fired and counted, plus paid. */
+  const byTheFigures = (stats: SessionStats, away: AwayTally) =>
+    (stats.lent / LEND_MEDALS) * LEND_BALLS - stats.counted * BALLS_PER_MEDAL - stats.fired + stats.paid + away.balls;
+
+  it('is tallied beside the visit’s figures as the hidden page comes back, and the two come to the tray', async () => {
+    const { browser, page, machine } = await inAHit();
+    page.hide('hidden');
+    await quiet(browser);
+    // Played out as the card went; the note waits for the card to come back.
+    expect(machine.session()!.machine.bonus).toBeNull();
+    expect(machine.away()).toEqual(NO_AWAY);
+    page.show();
+    await quiet(browser);
+    expect(machine.calls).toEqual(['open', 'hidden', 'open']);
+    const away = machine.away();
+    expect(away.rounds).toBe(4);
+    expect(away.balls).toBeGreaterThan(0);
+    // The figures are as they were: the rounds played out away are not in them.
+    const whole = once(machine.ran);
+    expect(machine.stats()).toMatchObject({ fired: machine.ran.filter((s) => s.ball).length, paid: whole.paid });
+    // This rig leaves the lend out of the figures (PlayTab's `lend` adds it): one lend of LEND_MEDALS.
+    const stats = { ...machine.stats(), lent: LEND_MEDALS };
+    expect(byTheFigures(stats, away)).toBe(machine.session()!.tray);
+    expect(byTheFigures(stats, NO_AWAY)).not.toBe(machine.session()!.tray);
+    // The note is told once: hidden and shown again, the page adds nothing more.
+    page.hide('hidden');
+    await quiet(browser);
+    page.show();
+    await quiet(browser);
+    expect(machine.away()).toEqual(away);
+  });
+
+  it('is tallied by the next page, after a page closed in the middle of the hit, and starts again with a reset of the medals', async () => {
+    const { browser, page, machine } = await inAHit();
+    const before = machine.session()!;
+    page.close();
+    await quiet(browser);
+    const next = machineOn(browser.open());
+    await quiet(browser);
+    expect(next.calls).toEqual(['open']);
+    expect(next.away().rounds).toBe(4);
+    expect(next.stats()).toEqual(EMPTY_STATS);
+    // The new page's figures are empty: the tray it found is the old page's, and the hit's balls.
+    expect(next.session()!.tray).toBe(before.tray + next.away().balls);
+    const hub = browser.open();
+    hub.bank.subscribe(() => undefined);
+    await quiet(browser);
+    hub.bank.reset();
+    await quiet(browser);
+    expect(next.calls).toContain('startOver');
+    expect(next.away()).toEqual(NO_AWAY);
+  });
+
+  it('is written with the hit’s rounds and the balls signed as the other machines sign them', () => {
+    const en = getStrings('en');
+    const ja = getStrings('ja');
+    expect(en.awayPlayedValue(4, 315)).toBe('4R (net +315 balls)');
+    expect(en.awayPlayedValue(10, 1_215)).toBe('10R (net +1,215 balls)');
+    expect(en.awayPlayedValue(4, -1)).toBe('4R (net −1 ball)');
+    expect(en.awayPlayedValue(4, 0)).toBe('4R (net ±0 balls)');
+    expect(ja.awayPlayedValue(4, 315)).toBe('4R（持ち玉+315玉）');
+    expect(ja.awayPlayedValue(4, -12)).toBe('4R（持ち玉−12玉）');
+    expect(ja.awayPlayed.replace(/​/g, '')).toBe('離席中に消化した大当たり');
+    expect(en.awayPlayed).toBe('Hit played out while away');
   });
 });

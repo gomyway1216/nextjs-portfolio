@@ -6,7 +6,7 @@
 
 import { useState } from 'react';
 import { useGameLanguage } from '../contexts/GameLanguageContext';
-import { getSpaceInvadersStrings } from './i18n';
+import { getSpaceInvadersStrings, spaceInvadersLobbyError } from './i18n';
 import { UseMultiplayerReturn } from './useMultiplayer';
 
 interface MultiplayerLobbyProps {
@@ -24,9 +24,7 @@ export function MultiplayerLobby({
   const { language } = useGameLanguage();
   const strings = getSpaceInvadersStrings(language);
   const t = strings.lobby;
-  // The server's own messages are passed through as they are.
-  const lobbyError = (message: string) =>
-    Object.prototype.hasOwnProperty.call(t.errors, message) ? t.errors[message] : message;
+  const lobbyError = (message: string) => spaceInvadersLobbyError(t, message);
   const [mode, setMode] = useState<'menu' | 'create' | 'join'>('menu');
   const [playerName, setPlayerName] = useState('');
   const [password, setPassword] = useState('');

@@ -228,12 +228,9 @@ export function useOthelloMultiplayer(): UseOthelloMultiplayerReturn {
           error: result.error || 'Failed to join room',
         }));
         return false;
-      } catch (err) {
-        setContext((prev) => ({
-          ...prev,
-          lobbyState: 'idle',
-          error: err instanceof Error ? err.message : 'Network error',
-        }));
+      } catch {
+        // The request never got a reply (the browser's own words, e.g. "Failed to fetch"): as createRoom says it.
+        setContext((prev) => ({ ...prev, lobbyState: 'idle', error: 'Network error' }));
         return false;
       }
     },

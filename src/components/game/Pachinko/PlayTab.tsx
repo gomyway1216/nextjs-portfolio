@@ -17,7 +17,7 @@ import { valueOf } from './analysis';
 import { Board } from './Board';
 import { EMPTY_COUNTER, barOf, landed, shareOf } from './dataCounter';
 import { drawMoving, drawStill, type BoardLook } from './draw';
-import { EMPTY_STATS, createDueQueue, writeDown, type Due, type SessionStats } from './dueTally';
+import { EMPTY_STATS, NO_AWAY, addAway, createDueQueue, writeDown, type AwayTally, type Due, type SessionStats } from './dueTally';
 import {
   BALLS_PER_MEDAL,
   DEFAULT_STRENGTH,
@@ -210,6 +210,7 @@ export const PlayTab = ({ player = GUEST, active = true }: PlayTabProps) => {
   const [announcement, setAnnouncement] = useState('');
   const [counter, setCounter] = useState(EMPTY_COUNTER);
   const [stats, setStats] = useState<SessionStats>(EMPTY_STATS);
+  const [away, setAway] = useState<AwayTally>(NO_AWAY);
   const [canSkip, setCanSkip] = useState(false);
   const [credit, setCredit] = useState(false);
   const [clock] = useState(() => createMachineClock(() => performance.now()));
@@ -450,7 +451,10 @@ export const PlayTab = ({ player = GUEST, active = true }: PlayTabProps) => {
     reread.current = false;
     setKnown(true);
     if (found?.away) {
-      setMessage(live.current.t.away(found.away.rounds, found.away.balls));
+      const note = found.away;
+      setMessage(live.current.t.away(note.rounds, note.balls));
+      // Told once, as the note is cleared just below: its rounds go beside this visit's figures, not into them.
+      setAway((tally) => addAway(tally, note));
       tab.told();
       session.current = tab.session();
     }
@@ -604,6 +608,7 @@ export const PlayTab = ({ player = GUEST, active = true }: PlayTabProps) => {
       wonRef.current = null;
       setCounter(EMPTY_COUNTER);
       setStats(EMPTY_STATS);
+      setAway(NO_AWAY);
       setMessage('');
       showNow();
       medalBank().restarted(PACHINKO_GAME);
@@ -1119,6 +1124,12 @@ export const PlayTab = ({ player = GUEST, active = true }: PlayTabProps) => {
               <dt>{t.perfectBack}</dt>
               <dd>{pct(valueOf(odds.perfect.back), 2)}</dd>
             </div>
+            {away.rounds > 0 && (
+              <div className={styles.awayRow} data-testid="pk-stat-away" data-rounds={away.rounds} data-balls={away.balls}>
+                <dt>{t.awayPlayed}</dt>
+                <dd>{t.awayPlayedValue(away.rounds, away.balls)}</dd>
+              </div>
+            )}
           </dl>
         </section>
 

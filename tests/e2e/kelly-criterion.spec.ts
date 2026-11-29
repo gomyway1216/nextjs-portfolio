@@ -78,7 +78,7 @@ test('a run of 50 keeps the percentage and matches the engine on the flips shown
   await expect(flipCount(page)).toHaveText(`${flips.length} / 300`);
   await expect(play(page).getByTestId('kelly-shadow')).toHaveText(money(kelly[kelly.length - 1]));
   await expect(play(page).getByTestId('kelly-chart-summary')).toHaveText(
-    `After ${flips.length} flips you have ${money(mine[mine.length - 1])}. The Kelly stake on the same flips has ${money(kelly[kelly.length - 1])}.`,
+    `After ${flips.length} ${flips.length === 1 ? 'flip' : 'flips'} you have ${money(mine[mine.length - 1])}. The Kelly stake on the same flips has ${money(kelly[kelly.length - 1])}.`,
   );
   // A run only stops early when the game is over: at the cap, or down to the last cent.
   if (flips.length < 50) expect(isFinished(mine[mine.length - 1], flips.length)).toBe(true);
@@ -99,7 +99,7 @@ test('all in ends at the first tails, or at the cap after four heads', async ({ 
     expect(flips.length).toBe(firstTails + 1);
     expect(firstTails).toBeLessThan(4);
     await expect(bankroll(page)).toHaveText('$0.00');
-    await expect(play(page).getByTestId('kelly-message')).toContainText(`Bust after ${flips.length} flips.`);
+    await expect(play(page).getByTestId('kelly-message')).toContainText(`Bust after ${flips.length} ${flips.length === 1 ? 'flip' : 'flips'}.`);
   } else {
     expect(flips).toEqual([true, true, true, true]);
     await expect(bankroll(page)).toHaveText('$250.00');

@@ -509,7 +509,7 @@ export function DaifugoOnline({ onBackToMenu }: DaifugoOnlineProps) {
 	                    <div style={{ color: '#9ca3af', fontSize: '0.85rem' }}>
 	                      {d.round} {gameState?.round ?? 1} · {gameState?.playerOrder.length ?? 0} {d.players}
 	                      {/* A finished round keeps its turn on the winner: no one is to play. */}
-	                      {!gameState?.finished && ` · ${isMyTurn ? d.yourTurn : `${playerNameOf(gameState?.currentTurnPlayerId ?? '')}${d.playerTurn}`}`}
+	                      {gameState && !gameState.finished && ` · ${isMyTurn ? d.yourTurn : `${playerNameOf(gameState.currentTurnPlayerId)}${d.playerTurn}`}`}
 	                    </div>
 	                    {gameState?.finished && (
 	                      <div style={{ color: '#fbbf24', fontWeight: 800, fontSize: '0.95rem' }}>

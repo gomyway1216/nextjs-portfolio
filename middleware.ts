@@ -175,10 +175,11 @@ export const config = {
     '/((?:new-project|achievements).*)',
     // isAdminRoute: the route itself or anything under it
     '/((?:admin|hobbies|memory)(?:/.*)?)',
-    // legacy project ids and /projects/<id>/edit
-    '/projects/:path+',
-    // legacy blog post ids, both languages
-    '/blog/:category/:id',
-    '/ja/blog/:category/:id',
+    // legacy project ids (LEGACY_PROJECT_URL) and /projects/<id>/edit
+    '/projects/:id([A-Za-z0-9]{20})',
+    '/projects/:id/edit',
+    // legacy blog post ids (LEGACY_POST_URL), both languages
+    '/blog/:category/:id([A-Za-z0-9]{20})',
+    '/ja/blog/:category/:id([A-Za-z0-9]{20})',
   ],
 };

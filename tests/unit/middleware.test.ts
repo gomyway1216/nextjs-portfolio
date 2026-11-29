@@ -67,6 +67,10 @@ describe('middleware matcher', () => {
     '/ja/blog',
     '/ja/blog/career',
     '/projects',
+    '/projects/guitar-scale-practice',
+    '/blog/career/my-first-post',
+    '/ja/blog/career/my-first-post',
+    `/blog/career/${legacyId}x`,
     '/games',
     '/games/janken',
     '/games/tomoshibi/index.wasm',
@@ -91,11 +95,6 @@ describe('middleware matcher', () => {
       expect(runs(path), path).toBe(true);
       expect(runs(`${path}?_rsc=abc`), `${path}?_rsc`).toBe(true);
     }
-  });
-
-  it('runs for canonical blog post URLs, where the legacy check is a cheap regex miss', () => {
-    expect(runs('/blog/career/my-first-post')).toBe(true);
-    expect(runs('/ja/blog/career/my-first-post')).toBe(true);
   });
 
   it('skips paths it would only pass through', () => {

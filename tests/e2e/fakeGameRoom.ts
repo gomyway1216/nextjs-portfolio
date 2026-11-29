@@ -5,7 +5,8 @@ import type { Page, WebSocketRoute } from '@playwright/test';
  *
  * The online card games (Daifugo, Shichinarabe, Doubt) create a room through the `gameAction` Cloud Function and then
  * read it live from Firebase's Realtime Database over a WebSocket. CI has neither (placeholder credentials), so:
- * - the Cloud Function is answered here: `createRoom` returns the room, every other action succeeds;
+ * - the Cloud Function is answered here: `createRoom` / `joinRoom` return the room, every other action succeeds, unless
+ *   the test has told an action to fail (`reject`) with a message, as the backend does when it refuses one;
  * - the Realtime Database's WebSocket is answered here, speaking just enough of its protocol (the handshake, a reply
  *   to every request, and the room's data for a listen on it) for the page to receive the room;
  * - anonymous sign-in is refused at once (the page carries on without a token, as it does when sign-in fails).
@@ -26,6 +27,8 @@ export interface FakeRoomOptions {
   /** The game's localStorage key for its player id, e.g. 'shichinarabePlayerId'. */
   playerIdKey: string;
   players: FakePlayer[];
+  /** The host's id; the first player's by default. */
+  hostId?: string;
   /** The room's `gameState` exactly as the backend writes it (the strippable fields JSON-stringified). */
   gameState: Record<string, unknown>;
   status?: 'playing' | 'finished';
@@ -34,6 +37,11 @@ export interface FakeRoomOptions {
 export interface FakeRoom {
   /** Replaces the room's game state (and status) and sends it to the page, as the database would on a change. */
   update: (gameState: Record<string, unknown>, status?: 'playing' | 'finished') => void;
+  /**
+   * From now on, answer `action` (e.g. 'joinRoom', or 'submitAction' for any move) with `{ success: false, error }`;
+   * `null` lets it succeed again.
+   */
+  reject: (action: string, error: string | null) => void;
 }
 
 function roomData(options: FakeRoomOptions, gameState: Record<string, unknown>, status: 'playing' | 'finished') {
@@ -41,7 +49,7 @@ function roomData(options: FakeRoomOptions, gameState: Record<string, unknown>, 
   for (const p of options.players) players[p.id] = { id: p.id, name: p.name, ready: true, lastUpdate: 1 };
   return {
     id: options.roomId,
-    hostId: options.players[0]!.id,
+    hostId: options.hostId ?? options.players[0]!.id,
     gameType: options.gameType,
     status,
     players,
@@ -53,6 +61,7 @@ function roomData(options: FakeRoomOptions, gameState: Record<string, unknown>, 
 export async function fakeGameRoom(page: Page, options: FakeRoomOptions): Promise<FakeRoom> {
   let gameState = options.gameState;
   let status = options.status ?? 'playing';
+  const rejections = new Map<string, string>();
   const sockets = new Set<WebSocketRoute>();
   const roomPath = `gameRooms/${options.roomId}`;
 
@@ -73,6 +82,13 @@ export async function fakeGameRoom(page: Page, options: FakeRoomOptions): Promis
     }
     let action = '';
     try { action = (route.request().postDataJSON() as { action?: string }).action ?? ''; } catch { /* not JSON */ }
+    const refusal = rejections.get(action);
+    if (refusal !== undefined) {
+      await route.fulfill({
+        status: 400, contentType: 'application/json', headers: corsHeaders(), body: JSON.stringify({ success: false, error: refusal }),
+      });
+      return;
+    }
     const body = action === 'createRoom' || action === 'joinRoom' || action === 'getRoom'
       ? { success: true, roomId: options.roomId, room: roomData(options, gameState, status) }
       : { success: true };
@@ -105,6 +121,10 @@ export async function fakeGameRoom(page: Page, options: FakeRoomOptions): Promis
       gameState = next;
       if (nextStatus) status = nextStatus;
       for (const ws of sockets) push(ws);
+    },
+    reject: (action, error) => {
+      if (error === null) rejections.delete(action);
+      else rejections.set(action, error);
     },
   };
 }

@@ -319,7 +319,11 @@ export interface ShichinarabeLobbyStrings {
   backToMenu: string;
   /** Closes the online how-to-play. */
   hostNote: string;
-  /** The messages the room hook itself reports, by their English text. A server's own message is shown as sent. */
+  /**
+   * Messages by their English text: the room hook's own, and the backend's room and move rejections (the move ones are
+   * the engine's `applyAction` errors in ./gameLogic, which the backend's handler was ported from). Anything else is
+   * shown as sent.
+   */
   errors: Record<string, string>;
   // The online match (the rest is shared with the vs-AI table: getShichinarabeStrings).
   /** The badge with the room's code. */
@@ -334,6 +338,23 @@ export interface ShichinarabeLobbyStrings {
   moveRejected: string;
   passRejected: string;
 }
+
+/** The room hook's own messages and the backend's room rejections (as the legacy room routes in src/lib/gameRoom.ts word them). */
+const ROOM_ERRORS_JA: Record<string, string> = {
+  'Room was closed': 'ルームが閉じられました',
+  'Network error': '通信エラーが発生しました',
+  'Failed to create room': 'ルームを作成できませんでした',
+  'Failed to join room': 'ルームに参加できませんでした',
+  'No room': 'ルームに入っていません',
+  'Room not found': 'そのコードのルームはありません',
+  'Incorrect password': 'パスワードが違います',
+  'Game already in progress': 'このゲームはすでに始まっています',
+  'Room is full': 'このルームは満員です',
+  'All players must be ready': '全員の準備が整うと始められます',
+  'Only host can start the game': 'ゲームを始められるのはホストだけです',
+  'Need 3 players to start': '始めるには3人必要です',
+  'Too many players (max 6)': '人数が多すぎます（最大6人）',
+};
 
 const LOBBY_STRINGS: Record<GameLanguage, ShichinarabeLobbyStrings> = {
   en: {
@@ -366,8 +387,14 @@ const LOBBY_STRINGS: Record<GameLanguage, ShichinarabeLobbyStrings> = {
     creatingRoom: 'Creating room...',
     joiningRoom: 'Joining room...',
     backToMenu: 'Back to Menu',
-    hostNote: 'Note: the host’s device runs the game. Keep the host’s tab open during play.',
-    errors: {},
+    hostNote: 'Every move is checked on the server as it is played.',
+    errors: {
+      'Card not playable': 'That card does not fit next to the table',
+      'Card not adjacent': 'That card does not fit next to the table',
+      'Invalid suit': 'That card does not fit next to the table',
+      'Player is not active': 'You are out of this game',
+      'Only host can start the game': 'Only the host can start the game',
+    },
     roomBadge: (code) => `ROOM ${code}`,
     matchTitle: 'Shichinarabe (Online)',
     playerCount: (n) => `${n} players`,
@@ -409,13 +436,16 @@ const LOBBY_STRINGS: Record<GameLanguage, ShichinarabeLobbyStrings> = {
     creatingRoom: 'ルームを作成中…',
     joiningRoom: 'ルームに参加中…',
     backToMenu: 'メニューに戻る',
-    hostNote: '注: ゲームの進行はホストの端末が管理します。対戦中はホストのタブを開いたままにしてください。',
+    hostNote: '手はどれも、出したときにサーバーで判定されます。',
     errors: {
-      'Room was closed': 'ルームが閉じられました',
-      'Network error': '通信エラーが発生しました',
-      'Failed to create room': 'ルームを作成できませんでした',
-      'Failed to join room': 'ルームに参加できませんでした',
-      'No room': 'ルームに入っていません',
+      ...ROOM_ERRORS_JA,
+      'Game is finished': 'ゲームは終了しています',
+      'Not your turn': 'あなたの番ではありません',
+      'Player is not active': 'あなたはこのゲームを抜けています',
+      'Card not in hand': 'そのカードは手札にありません',
+      'Card not playable': 'そのカードは場の列の隣に続きません',
+      'Card not adjacent': 'そのカードは場の列の隣に続きません',
+      'Invalid suit': 'そのカードは場の列の隣に続きません',
     },
     roomBadge: (code) => `ルーム ${code}`,
     matchTitle: '七並べ（オンライン）',

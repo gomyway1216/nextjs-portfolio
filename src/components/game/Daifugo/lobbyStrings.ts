@@ -38,7 +38,10 @@ export interface DaifugoLobbyStrings {
   creatingRoom: string;
   joiningRoom: string;
   backToMenu: string;
-  /** The messages the room hook itself reports, by their English text. A server's own message is shown as sent. */
+  /**
+   * Messages by their English text: the room hook's own and the backend's room rejections. Anything else (a rejected
+   * play's reason, say) is shown as sent.
+   */
   errors: Record<string, string>;
   // The online match (its other words come from the site's games.daifugo.ui strings, shared with the vs-AI table).
   /** The badge with the room's code. */
@@ -79,7 +82,9 @@ const LOBBY_STRINGS: Record<GameLanguage, DaifugoLobbyStrings> = {
     creatingRoom: 'Creating room...',
     joiningRoom: 'Joining room...',
     backToMenu: 'Back to Menu',
-    errors: {},
+    errors: {
+      'Only host can start the game': 'Only the host can start the game',
+    },
     roomBadge: (code) => `ROOM ${code}`,
     startFailed: 'Failed to start game',
     playRejected: 'Play rejected',
@@ -121,6 +126,15 @@ const LOBBY_STRINGS: Record<GameLanguage, DaifugoLobbyStrings> = {
       'Failed to create room': 'ルームを作成できませんでした',
       'Failed to join room': 'ルームに参加できませんでした',
       'No room': 'ルームに入っていません',
+      // The backend's room rejections, as the legacy room routes in src/lib/gameRoom.ts word them.
+      'Room not found': 'そのコードのルームはありません',
+      'Incorrect password': 'パスワードが違います',
+      'Game already in progress': 'このゲームはすでに始まっています',
+      'Room is full': 'このルームは満員です',
+      'All players must be ready': '全員の準備が整うと始められます',
+      'Only host can start the game': 'ゲームを始められるのはホストだけです',
+      'Need 3 players to start': '始めるには3人必要です',
+      'Too many players (max 6)': '人数が多すぎます（最大6人）',
     },
     roomBadge: (code) => `ルーム ${code}`,
     startFailed: 'ゲームを開始できませんでした',

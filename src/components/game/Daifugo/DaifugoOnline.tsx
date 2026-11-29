@@ -395,7 +395,7 @@ export function DaifugoOnline({ onBackToMenu }: DaifugoOnlineProps) {
       id,
       name: playerNameOf(id),
       handCount: (gameState.hands[id] ?? []).length,
-      isTurn: id === gameState.currentTurnPlayerId,
+      isTurn: !gameState.finished && id === gameState.currentTurnPlayerId,
       isMe: id === multiplayer.context.playerId,
       finishedPos: gameState.finishedOrder.indexOf(id),
       rank: gameState.ranks?.[id] ?? null,
@@ -507,7 +507,9 @@ export function DaifugoOnline({ onBackToMenu }: DaifugoOnlineProps) {
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
 	                    <h2 style={{ margin: 0, color: '#fff', fontWeight: 900, fontSize: '1.1rem' }}>{d.online}</h2>
 	                    <div style={{ color: '#9ca3af', fontSize: '0.85rem' }}>
-	                      {d.round} {gameState?.round ?? 1} · {gameState?.playerOrder.length ?? 0} {d.players} · {isMyTurn ? d.yourTurn : `${playerNameOf(gameState?.currentTurnPlayerId ?? '')}${d.playerTurn}`}
+	                      {d.round} {gameState?.round ?? 1} · {gameState?.playerOrder.length ?? 0} {d.players}
+	                      {/* A finished round keeps its turn on the winner: no one is to play. */}
+	                      {!gameState?.finished && ` · ${isMyTurn ? d.yourTurn : `${playerNameOf(gameState?.currentTurnPlayerId ?? '')}${d.playerTurn}`}`}
 	                    </div>
 	                    {gameState?.finished && (
 	                      <div style={{ color: '#fbbf24', fontWeight: 800, fontSize: '0.95rem' }}>

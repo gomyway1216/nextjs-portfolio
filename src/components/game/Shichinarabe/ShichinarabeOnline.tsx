@@ -102,7 +102,7 @@ export function ShichinarabeOnline({ onBackToMenu }: ShichinarabeOnlineProps) {
         name: playerNameOf(id),
         handCount: (gameState.hands[id] ?? []).length,
         passCount: gameState.passCounts[id] ?? 0,
-        isTurn: id === gameState.currentTurnPlayerId,
+        isTurn: !gameState.finished && id === gameState.currentTurnPlayerId,
         isMe: id === multiplayer.context.playerId,
         status,
         place,
@@ -309,7 +309,9 @@ export function ShichinarabeOnline({ onBackToMenu }: ShichinarabeOnlineProps) {
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
                     <h2 style={{ margin: 0, color: '#fff', fontWeight: 900, fontSize: '1.1rem' }}>{lobbyT.matchTitle}</h2>
                     <div data-testid="shichinarabe-online-status" style={{ color: '#9ca3af', fontSize: '0.85rem' }}>
-                      {lobbyT.playerCount(gameState.playerOrder.length)} · {isMyTurn ? t.yourTurn : t.waitingTurn(playerNameOf(gameState.currentTurnPlayerId))}
+                      {lobbyT.playerCount(gameState.playerOrder.length)}
+                      {/* A finished game keeps its turn on the winner: no one is to play. */}
+                      {!gameState.finished && ` · ${isMyTurn ? t.yourTurn : t.waitingTurn(playerNameOf(gameState.currentTurnPlayerId))}`}
                     </div>
                     {gameState.finished && (
                       <div style={{ color: '#fbbf24', fontWeight: 800, fontSize: '0.95rem' }}>

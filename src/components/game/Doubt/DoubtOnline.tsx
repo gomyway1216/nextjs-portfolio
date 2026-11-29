@@ -69,7 +69,7 @@ export function DoubtOnline({ onBackToMenu }: DoubtOnlineProps) {
         id,
         name: playerNameOf(id),
         handCount: (gameState.hands[id] ?? []).length,
-        isTurn: id === gameState.currentTurnPlayerId,
+        isTurn: !gameState.finished && id === gameState.currentTurnPlayerId,
         isMe: id === multiplayer.context.playerId,
         status,
         place,

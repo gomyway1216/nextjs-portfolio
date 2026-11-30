@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getFirestore, getServerTimestamp } from '@/lib/firebase-admin';
 import { getOptionalUser } from '@/lib/auth-utils';
 import { withActivityLog } from '@/app/api/_lib/withActivityLog';
+import { readLimitedJson } from '@/app/api/_lib/limitedJson';
+import { clientIpFrom, isRateLimited } from '@/lib/rateLimit';
+import { validateSoloResult } from '../_lib/validation';
 import {
   KUIZU_SOLO_RESULTS_COLLECTION,
   KUIZU_USER_STATS_COLLECTION,
@@ -10,18 +13,23 @@ import {
 import type { SoloResult, KuizuUserStats, KuizuHistoryEntry, QuizMode } from '@/types/kuizu';
 import { v4 as uuidv4 } from 'uuid';
 
+const MAX_BODY_BYTES = 64 * 1024;
+const PER_IP = { limit: 30, windowMs: 10 * 60 * 1000 };
+
 // POST /api/kuizu/results - Submit solo quiz result (optional auth)
 export const POST = withActivityLog('next_api.kuizu.results.POST', async (request: NextRequest) => {
   try {
-    const user = await getOptionalUser(request);
-    const body: Partial<SoloResult> = await request.json();
+    if (isRateLimited(`kuizu-results:${clientIpFrom(request)}`, PER_IP)) {
+      return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+    }
 
-    // Validate required fields
-    if (!body.quizId || !body.category || !body.difficulty || !body.answers) {
-      return NextResponse.json(
-        { error: 'Missing required fields: quizId, category, difficulty, answers' },
-        { status: 400 }
-      );
+    const user = await getOptionalUser(request);
+    const parsed = await readLimitedJson(request, MAX_BODY_BYTES);
+    if (!parsed.ok) return parsed.response;
+
+    const validated = validateSoloResult(parsed.value);
+    if (!validated.ok) {
+      return NextResponse.json({ error: validated.error }, { status: 400 });
     }
 
     const db = getFirestore();
@@ -29,18 +37,8 @@ export const POST = withActivityLog('next_api.kuizu.results.POST', async (reques
 
     const result: SoloResult = {
       id: resultId,
-      quizId: body.quizId,
       userId: user?.uid || null,
-      category: body.category,
-      difficulty: body.difficulty,
-      answers: body.answers,
-      totalQuestions: body.totalQuestions || body.answers.length,
-      correctCount: body.correctCount || body.answers.filter(a => a.isCorrect).length,
-      totalPoints: body.totalPoints || body.answers.reduce((sum, a) => sum + a.points, 0),
-      maxPoints: body.maxPoints || 0,
-      accuracy: body.accuracy || 0,
-      streak: body.streak || 0,
-      timeTaken: body.timeTaken || 0,
+      ...validated.value,
       createdAt: new Date().toISOString(),
     };
 

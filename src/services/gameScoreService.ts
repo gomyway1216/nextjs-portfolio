@@ -1,3 +1,6 @@
+import { auth } from '@/lib/firebaseConnect';
+import { isHighScoreGameKey } from '@/lib/gameScoreKeys';
+
 const PLAYER_ID_KEY = 'game_player_id';
 
 export interface GameScores {
@@ -26,12 +29,27 @@ export function resolvePlayerId(uid?: string | null): string {
 }
 
 /**
+ * The server keys a request with an ID token by the token's uid, and lets a
+ * request without one reach only a local guest id. So the token goes only with
+ * requests for the signed-in user's own id; a guest id (read while migrating
+ * guest scores) is sent without it.
+ */
+async function authHeadersFor(playerId: string): Promise<Record<string, string>> {
+  const user = auth.currentUser;
+  if (!user || user.uid !== playerId) return {};
+  const token = await user.getIdToken();
+  return { Authorization: `Bearer ${token}` };
+}
+
+/**
  * Get all high scores for a player
  */
 export async function getHighScores(playerId: string): Promise<GameScores> {
   if (!playerId) return {};
 
-  const response = await fetch(`/api/game/scores?playerId=${encodeURIComponent(playerId)}`);
+  const response = await fetch(`/api/game/scores?playerId=${encodeURIComponent(playerId)}`, {
+    headers: await authHeadersFor(playerId),
+  });
   if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
 
   const data = await response.json();
@@ -50,7 +68,7 @@ export async function updateHighScore(
 
   const response = await fetch('/api/game/scores', {
     method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...(await authHeadersFor(playerId)) },
     body: JSON.stringify({ playerId, gameKey, score }),
   });
 
@@ -84,6 +102,8 @@ export async function migrateGuestScores(uid: string): Promise<void> {
 
     const updates: Array<ReturnType<typeof updateHighScore>> = [];
     for (const [gameKey, guestScore] of Object.entries(guestScores)) {
+      // A score kept for a game that no longer exists can't be stored again.
+      if (!isHighScoreGameKey(gameKey)) continue;
       const userScore = userScores[gameKey] || 0;
       if (guestScore > userScore) {
         updates.push(updateHighScore(gameKey, guestScore, uid));

@@ -2,17 +2,32 @@ import { NextRequest, NextResponse } from 'next/server';
 import QRCode from 'qrcode';
 
 import { withActivityLog } from '@/app/api/_lib/withActivityLog';
+import { readLimitedJson } from '@/app/api/_lib/limitedJson';
+import { clientIpFrom, isRateLimited } from '@/lib/rateLimit';
+import { isKuizuId } from '../_lib/validation';
+
+const MAX_BODY_BYTES = 1_024;
+const PER_IP = { limit: 30, windowMs: 60 * 1000 };
+
 // POST /api/kuizu/qrcode - Generate QR code for sharing
 export const POST = withActivityLog('next_api.kuizu.qrcode.POST', async (request: NextRequest) => {
   try {
-    const body = await request.json();
-    const { quizId } = body;
+    if (isRateLimited(`kuizu-qrcode:${clientIpFrom(request)}`, PER_IP)) {
+      return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+    }
+
+    const parsed = await readLimitedJson(request, MAX_BODY_BYTES);
+    if (!parsed.ok) return parsed.response;
+    const { quizId } = parsed.value;
 
     if (!quizId) {
       return NextResponse.json(
         { error: 'Quiz ID is required' },
         { status: 400 }
       );
+    }
+    if (!isKuizuId(quizId)) {
+      return NextResponse.json({ error: 'Invalid quiz ID' }, { status: 400 });
     }
 
     // Build the share URL

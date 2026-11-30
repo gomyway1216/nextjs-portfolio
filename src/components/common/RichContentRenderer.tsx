@@ -6,6 +6,7 @@ import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { htmlWrappedMarkdownToMarkdown, isHtmlContent } from '@/lib/markdownHtml';
 import { sanitizeRichHtml } from '@/lib/sanitizeHtml';
+import { safeRedirectPath } from '@/lib/safeRedirect';
 import MermaidDiagram from './MermaidDiagram';
 import styles from './rich-content-renderer.module.css';
 
@@ -50,8 +51,14 @@ function wrapHtmlTables(content: string): string {
   return container.innerHTML;
 }
 
-function isSafeRelativeUrl(url: string): boolean {
-  return url.startsWith('/') && !url.startsWith('//');
+/**
+ * A root-relative path that the browser resolves on this site. A plain
+ * `startsWith('/')` check also passes `/\evil.example` (the URL parser reads
+ * `\` as `/`) and `/.//evil.example`, which lead off-site or to a
+ * protocol-relative path.
+ */
+export function isSafeRelativeUrl(url: string): boolean {
+  return safeRedirectPath(url, '') !== '';
 }
 
 function isSafeMarkdownUrl(
@@ -64,7 +71,9 @@ function isSafeMarkdownUrl(
   if (allowAnchor && trimmed.startsWith('#')) return true;
   if (isSafeRelativeUrl(trimmed)) return true;
   if (!/^[a-z][a-z0-9+.-]*:/i.test(trimmed)) {
-    return allowRelative && !trimmed.startsWith('//');
+    // A path-relative link (`other-post`) is fine; anything starting with a
+    // slash or backslash that failed the check above is not.
+    return allowRelative && !/^[/\\]/.test(trimmed);
   }
 
   try {

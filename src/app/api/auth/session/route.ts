@@ -16,19 +16,32 @@ const crossSite = () => NextResponse.json({ error: 'Forbidden' }, { status: 403,
 export const POST = withActivityLog('next_api.auth.session.POST', async (request: NextRequest) => {
   if (isCrossSiteRequest(request)) return crossSite();
   try {
-    const { idToken } = await request.json();
+    let idToken: unknown;
+    try {
+      ({ idToken } = await request.json());
+    } catch {
+      return NextResponse.json({ error: 'Malformed JSON body' }, { status: 400, headers });
+    }
 
-    if (!idToken) {
+    if (!idToken || typeof idToken !== 'string') {
       return NextResponse.json({ error: 'Missing idToken' }, { status: 400, headers });
     }
 
     const auth = getAuth();
     // This response now replaces the follow-up /verify request. Keep its
     // revocation/disabled-user check rather than merely decoding the token.
-    const decodedToken = await auth.verifyIdToken(idToken, true);
+    // A malformed, expired, revoked or disabled-account token is the caller's
+    // problem (401), not a server failure; the reason stays in the server log.
+    let decodedToken: Awaited<ReturnType<typeof auth.verifyIdToken>>;
+    try {
+      decodedToken = await auth.verifyIdToken(idToken, true);
+    } catch (error) {
+      console.warn('Session creation refused: ID token did not verify:', error);
+      return NextResponse.json({ error: 'Invalid or expired token' }, { status: 401, headers });
+    }
 
     if (!decodedToken) {
-      return NextResponse.json({ error: 'Invalid token' }, { status: 401, headers });
+      return NextResponse.json({ error: 'Invalid or expired token' }, { status: 401, headers });
     }
 
     const sessionCookie = await auth.createSessionCookie(idToken, {

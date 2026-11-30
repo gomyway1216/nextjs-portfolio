@@ -67,9 +67,13 @@ export default function JoinSettliGroupPage() {
           </div>
           <h2 className="text-xl font-semibold mb-2">{t('settli.join.successTitle')}</h2>
           <p className="text-2xl font-bold mb-2">{group.name}</p>
-          <p className="text-muted-foreground mb-6">
-            {t('settli.join.memberCount', { count: group.members.filter((m) => m.isActive !== false).length })}
-          </p>
+          {/* A passcode-protected group only returns its name here; the
+              group page asks for the passcode. */}
+          {Array.isArray(group.members) && (
+            <p className="text-muted-foreground mb-6">
+              {t('settli.join.memberCount', { count: group.members.filter((m) => m.isActive !== false).length })}
+            </p>
+          )}
           <div className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
             <Loader2 className="h-4 w-4 animate-spin" />
             {t('settli.join.redirecting')}

@@ -6,7 +6,12 @@ import {
   SETTLI_GROUPS_COLLECTION,
   SETTLI_USER_HISTORY_COLLECTION,
 } from '../../../../constants';
-import type { SettliGroup } from '@/types/settli';
+import type { Member, SettliGroup } from '@/types/settli';
+import {
+  checkShareAccess,
+  isLinkedShareMember,
+  passcodePromptBody,
+} from '@/app/api/_lib/shareAccess';
 
 interface RouteParams {
   params: Promise<{ shareCode: string }>;
@@ -31,6 +36,14 @@ export const GET = withActivityLog('next_api.settli.groups.share.shareCode.GET',
 
     const groupDoc = snapshot.docs[0];
     const data = groupDoc.data();
+
+    // A protected group without access only reveals what the passcode
+    // prompt needs — no members, emails or payments — and the visit is
+    // not recorded in the visitor's history.
+    const access = await checkShareAccess(request, { id: groupDoc.id, data }, user);
+    if (!access.ok) {
+      return NextResponse.json(passcodePromptBody(groupDoc.id, data));
+    }
 
     const group: SettliGroup = {
       id: groupDoc.id,
@@ -70,18 +83,23 @@ export const GET = withActivityLog('next_api.settli.groups.share.shareCode.GET',
           updatedAt: getServerTimestamp(),
         });
 
-        // Also link the user to their member entry if email matches
-        const members = data.members || [];
-        const matchingMember = members.find(
-          (m: { email?: string }) => m.email === user.email
-        );
-        if (matchingMember && !matchingMember.userId) {
-          matchingMember.userId = user.uid;
-          await groupDoc.ref.update({
-            members,
-            updatedAt: getServerTimestamp(),
-          });
-        }
+      }
+
+      // Link the visitor to an unlinked member entry with the same email.
+      // Member emails are editable by anyone with access, so this only
+      // happens once access is already granted (above), when the token's
+      // email is verified, and when the visitor is not linked to any member
+      // yet — an edited email can't attach a stranger to the group.
+      const members: Member[] = data.members || [];
+      const matchingMember = user.email && user.emailVerified
+        ? members.find((m) => !m.userId && typeof m.email === 'string' && m.email === user.email)
+        : undefined;
+      if (matchingMember && !isLinkedShareMember(data, user)) {
+        matchingMember.userId = user.uid;
+        await groupDoc.ref.update({
+          members,
+          updatedAt: getServerTimestamp(),
+        });
       }
     }
 

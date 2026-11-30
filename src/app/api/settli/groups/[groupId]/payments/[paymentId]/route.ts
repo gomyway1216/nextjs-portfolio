@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getFirestore, getServerTimestamp } from '@/lib/firebase-admin';
 import { withActivityLog } from '@/app/api/_lib/withActivityLog';
+import { checkShareAccess } from '@/app/api/_lib/shareAccess';
 import { validateParticipantSplits } from '../../../../_lib/validatePayment';
 import {
   SETTLI_GROUPS_COLLECTION,
@@ -12,11 +13,29 @@ interface RouteParams {
   params: Promise<{ groupId: string; paymentId: string }>;
 }
 
+/** Load the group and check access to it before touching any payment. */
+async function guardGroup(
+  request: NextRequest,
+  groupId: string,
+): Promise<{ members: Array<{ id: string }> } | { response: NextResponse }> {
+  const groupDoc = await getFirestore().collection(SETTLI_GROUPS_COLLECTION).doc(groupId).get();
+  if (!groupDoc.exists) {
+    return { response: NextResponse.json({ error: 'Group not found' }, { status: 404 }) };
+  }
+  const data = groupDoc.data()!;
+  const access = await checkShareAccess(request, { id: groupDoc.id, data });
+  if (!access.ok) return { response: access.response };
+  return { members: data.members || [] };
+}
+
 // GET /api/settli/groups/[groupId]/payments/[paymentId] - Get a specific payment
 export const GET = withActivityLog('next_api.settli.groups.groupId.payments.paymentId.GET', async (request: NextRequest, { params }: RouteParams) => {
   try {
     const { groupId, paymentId } = await params;
     const db = getFirestore();
+
+    const guard = await guardGroup(request, groupId);
+    if ('response' in guard) return guard.response;
 
     const paymentDoc = await db.collection(SETTLI_PAYMENTS_COLLECTION).doc(paymentId).get();
 
@@ -64,6 +83,9 @@ export const PUT = withActivityLog('next_api.settli.groups.groupId.payments.paym
     const body: UpdatePaymentInput = await request.json();
     const db = getFirestore();
 
+    const guard = await guardGroup(request, groupId);
+    if ('response' in guard) return guard.response;
+
     const paymentRef = db.collection(SETTLI_PAYMENTS_COLLECTION).doc(paymentId);
     const paymentDoc = await paymentRef.get();
 
@@ -80,11 +102,7 @@ export const PUT = withActivityLog('next_api.settli.groups.groupId.payments.paym
 
     // If updating payer or participants, validate they exist in the group
     if (body.payerId || body.participants) {
-      const groupDoc = await db.collection(SETTLI_GROUPS_COLLECTION).doc(groupId).get();
-      if (!groupDoc.exists) {
-        return NextResponse.json({ error: 'Group not found' }, { status: 404 });
-      }
-      const members = groupDoc.data()!.members || [];
+      const members = guard.members;
 
       if (body.payerId) {
         const payerExists = members.some((m: { id: string }) => m.id === body.payerId);
@@ -158,6 +176,9 @@ export const DELETE = withActivityLog('next_api.settli.groups.groupId.payments.p
   try {
     const { groupId, paymentId } = await params;
     const db = getFirestore();
+
+    const guard = await guardGroup(request, groupId);
+    if ('response' in guard) return guard.response;
 
     const paymentRef = db.collection(SETTLI_PAYMENTS_COLLECTION).doc(paymentId);
     const paymentDoc = await paymentRef.get();

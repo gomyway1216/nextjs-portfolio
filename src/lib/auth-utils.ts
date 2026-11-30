@@ -225,6 +225,7 @@ export async function ensureAccountUser(request: NextRequest): Promise<{
 export async function getOptionalUser(request: NextRequest): Promise<{
   uid: string;
   email?: string;
+  emailVerified?: boolean;
 } | null> {
   const token = getTokenFromRequest(request);
   if (!token) return null;
@@ -235,5 +236,6 @@ export async function getOptionalUser(request: NextRequest): Promise<{
   return {
     uid: decodedToken.uid,
     email: decodedToken.email,
+    emailVerified: decodedToken.email_verified === true,
   };
 }

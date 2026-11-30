@@ -1,4 +1,10 @@
 import { auth } from '@/lib/firebaseConnect';
+import {
+  clearSharePasscode,
+  setSharePasscode,
+  sharePasscodeHeaders,
+  throwForResponse,
+} from './sharePasscodeStore';
 import type {
   SettliGroup,
   GroupsResponse,
@@ -18,6 +24,20 @@ import type {
 
 const BASE_URL = '/api/settli';
 
+/** Key of a group in the in-memory share passcode store. */
+export function groupShareKey(groupId: string): string {
+  return `settli:${groupId}`;
+}
+
+/** Remember a verified passcode for this session; every group request sends it. */
+export function rememberGroupPasscode(groupId: string, passcode: string) {
+  setSharePasscode(groupShareKey(groupId), passcode);
+}
+
+export function forgetGroupPasscode(groupId: string) {
+  clearSharePasscode(groupShareKey(groupId));
+}
+
 // Helper to get auth headers (returns empty object if not logged in)
 async function getAuthHeaders(): Promise<Record<string, string>> {
   const user = auth.currentUser;
@@ -29,7 +49,8 @@ async function getAuthHeaders(): Promise<Record<string, string>> {
 // Helper for API calls
 async function apiCall<T>(
   url: string,
-  options: RequestInit = {}
+  options: RequestInit = {},
+  shareKey?: string
 ): Promise<T> {
   const headers = await getAuthHeaders();
 
@@ -38,6 +59,7 @@ async function apiCall<T>(
     headers: {
       'Content-Type': 'application/json',
       ...headers,
+      ...sharePasscodeHeaders(shareKey),
       ...options.headers,
     },
   });
@@ -45,7 +67,7 @@ async function apiCall<T>(
   const data = await response.json();
 
   if (!response.ok) {
-    throw new Error(data.error || 'API request failed');
+    throwForResponse(shareKey, response.status, data);
   }
 
   return data;
@@ -60,11 +82,9 @@ export async function getGroups(): Promise<GroupsResponse> {
 }
 
 // The verified passcode (not a boolean claim) is the access proof —
-// the server hash-compares it on every request.
-export async function getGroup(groupId: string, passcode?: string | null): Promise<SettliGroup> {
-  return apiCall<SettliGroup>(`${BASE_URL}/groups/${groupId}`, {
-    headers: passcode ? { 'x-share-passcode': passcode } : undefined,
-  });
+// the server hash-compares it on every request, reads and writes alike.
+export async function getGroup(groupId: string): Promise<SettliGroup> {
+  return apiCall<SettliGroup>(`${BASE_URL}/groups/${groupId}`, {}, groupShareKey(groupId));
 }
 
 export async function verifyPasscode(
@@ -95,13 +115,13 @@ export async function updateGroup(
   return apiCall<{ message: string }>(`${BASE_URL}/groups/${groupId}`, {
     method: 'PUT',
     body: JSON.stringify(input),
-  });
+  }, groupShareKey(groupId));
 }
 
 export async function deleteGroup(groupId: string): Promise<{ message: string }> {
   return apiCall<{ message: string }>(`${BASE_URL}/groups/${groupId}`, {
     method: 'DELETE',
-  });
+  }, groupShareKey(groupId));
 }
 
 // ============================================================================
@@ -117,7 +137,8 @@ export async function addMember(
     {
       method: 'POST',
       body: JSON.stringify(input),
-    }
+    },
+    groupShareKey(groupId)
   );
 }
 
@@ -131,7 +152,8 @@ export async function updateMember(
     {
       method: 'PUT',
       body: JSON.stringify(input),
-    }
+    },
+    groupShareKey(groupId)
   );
 }
 
@@ -143,7 +165,8 @@ export async function removeMember(
     `${BASE_URL}/groups/${groupId}/members/${memberId}`,
     {
       method: 'DELETE',
-    }
+    },
+    groupShareKey(groupId)
   );
 }
 
@@ -152,11 +175,15 @@ export async function removeMember(
 // ============================================================================
 
 export async function getPayments(groupId: string): Promise<PaymentsResponse> {
-  return apiCall<PaymentsResponse>(`${BASE_URL}/groups/${groupId}/payments`);
+  return apiCall<PaymentsResponse>(`${BASE_URL}/groups/${groupId}/payments`, {}, groupShareKey(groupId));
 }
 
 export async function getPayment(groupId: string, paymentId: string): Promise<Payment> {
-  return apiCall<Payment>(`${BASE_URL}/groups/${groupId}/payments/${paymentId}`);
+  return apiCall<Payment>(
+    `${BASE_URL}/groups/${groupId}/payments/${paymentId}`,
+    {},
+    groupShareKey(groupId)
+  );
 }
 
 export async function createPayment(
@@ -167,7 +194,8 @@ export async function createPayment(
     {
       method: 'POST',
       body: JSON.stringify(input),
-    }
+    },
+    groupShareKey(input.groupId)
   );
 }
 
@@ -181,7 +209,8 @@ export async function updatePayment(
     {
       method: 'PUT',
       body: JSON.stringify(input),
-    }
+    },
+    groupShareKey(groupId)
   );
 }
 
@@ -193,7 +222,8 @@ export async function deletePayment(
     `${BASE_URL}/groups/${groupId}/payments/${paymentId}`,
     {
       method: 'DELETE',
-    }
+    },
+    groupShareKey(groupId)
   );
 }
 
@@ -205,7 +235,9 @@ export async function calculateSettlements(
   groupId: string
 ): Promise<MultiCurrencySettlement> {
   return apiCall<MultiCurrencySettlement>(
-    `${BASE_URL}/groups/${groupId}/settlements`
+    `${BASE_URL}/groups/${groupId}/settlements`,
+    {},
+    groupShareKey(groupId)
   );
 }
 
@@ -242,5 +274,5 @@ export async function generateQRCode(groupId: string): Promise<QRCodeResponse> {
   return apiCall<QRCodeResponse>(`${BASE_URL}/qrcode`, {
     method: 'POST',
     body: JSON.stringify({ groupId }),
-  });
+  }, groupShareKey(groupId));
 }

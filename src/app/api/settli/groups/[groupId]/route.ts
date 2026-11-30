@@ -1,26 +1,23 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getFirestore, getServerTimestamp } from '@/lib/firebase-admin';
 import { getOptionalUser } from '@/lib/auth-utils';
-import { isPasscodeSatisfied } from '@/app/api/_lib/sharePasscode';
+import {
+  checkShareAccess,
+  isLinkedShareMember,
+  isShareCreator,
+  passcodePromptBody,
+  requireShareCreator,
+} from '@/app/api/_lib/shareAccess';
 import { withActivityLog } from '@/app/api/_lib/withActivityLog';
 import {
   SETTLI_GROUPS_COLLECTION,
   SETTLI_PAYMENTS_COLLECTION,
   SETTLI_USER_HISTORY_COLLECTION,
 } from '../../../constants';
-import type { SettliGroup, UpdateGroupInput, Member } from '@/types/settli';
+import type { SettliGroup, UpdateGroupInput } from '@/types/settli';
 
 interface RouteParams {
   params: Promise<{ groupId: string }>;
-}
-
-function isCreatorOrMember(
-  uid: string | undefined,
-  groupData: { createdBy?: string | null; members?: Member[] }
-): boolean {
-  if (!uid) return false;
-  if (groupData.createdBy === uid) return true;
-  return (groupData.members || []).some((m) => m.userId === uid);
 }
 
 // GET /api/settli/groups/[groupId] - Get a specific group
@@ -39,22 +36,14 @@ export const GET = withActivityLog(
 
       const data = groupDoc.data()!;
 
-      // Check passcode. The proof is the passcode itself, sent on every
-      // request and hash-compared server-side (constant-time, fail-closed)
-      // — the previous `?verified=true` query param trusted the client's
-      // claim and could simply be appended to bypass the passcode entirely.
+      // The passcode itself (x-share-passcode) is the proof for visitors,
+      // hash-compared server-side on every request; the signed-in creator
+      // and linked members need no passcode. Without access, return only
+      // what the passcode prompt needs.
       const hasPasscode = data.hasPasscode || false;
-      const suppliedPasscode = request.headers.get('x-share-passcode');
-      const passcodeOk = isPasscodeSatisfied(hasPasscode, data.passcodeHash, suppliedPasscode);
-
-      // If passcode is set and not proven, return limited info
-      if (!passcodeOk) {
-        return NextResponse.json({
-          id: groupDoc.id,
-          name: data.name,
-          hasPasscode: true,
-          requiresPasscode: true,
-        });
+      const access = await checkShareAccess(request, { id: groupDoc.id, data });
+      if (!access.ok) {
+        return NextResponse.json(passcodePromptBody(groupDoc.id, data));
       }
 
       const group: SettliGroup = {
@@ -110,7 +99,11 @@ export const PUT = withActivityLog(
 
       const groupData = groupDoc.data()!;
 
-      if (!isCreatorOrMember(user.uid, groupData as { createdBy?: string | null; members?: Member[] })) {
+      const access = await checkShareAccess(request, { id: groupDoc.id, data: groupData }, user);
+      if (!access.ok) return access.response;
+
+      // Group settings stay limited to the creator and linked members.
+      if (!isShareCreator(groupData, user) && !isLinkedShareMember(groupData, user)) {
         return NextResponse.json(
           { error: 'Only the creator or a member can update this group' },
           { status: 403 }
@@ -186,26 +179,10 @@ export const DELETE = withActivityLog(
 
       const groupData = groupDoc.data()!;
 
-      if (!user) {
-        return NextResponse.json(
-          { error: 'Authentication required' },
-          { status: 401 }
-        );
-      }
-
-      if (!groupData.createdBy) {
-        return NextResponse.json(
-          { error: 'This group has no recorded creator and cannot be deleted via the API' },
-          { status: 403 }
-        );
-      }
-
-      if (user.uid !== groupData.createdBy) {
-        return NextResponse.json(
-          { error: 'Only the creator can delete this group' },
-          { status: 403 }
-        );
-      }
+      // Anonymous-created groups (createdBy === null) have no owner and
+      // cannot be deleted via this endpoint.
+      const denied = requireShareCreator(groupData, user, 'Only the creator can delete this group');
+      if (denied) return denied;
 
       // Delete all related payments
       const paymentsSnapshot = await db

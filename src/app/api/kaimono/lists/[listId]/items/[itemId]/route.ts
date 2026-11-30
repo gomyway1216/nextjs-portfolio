@@ -4,6 +4,7 @@ import { KAIMONO_LISTS_COLLECTION } from '../../../../../constants';
 import type { ShoppingItem, UpdateShoppingItemInput } from '@/types/kaimono';
 
 import { withActivityLog } from '@/app/api/_lib/withActivityLog';
+import { checkShareAccess } from '@/app/api/_lib/shareAccess';
 interface RouteParams {
   params: Promise<{ listId: string; itemId: string }>;
 }
@@ -23,6 +24,8 @@ export const PUT = withActivityLog('next_api.kaimono.lists.listId.items.itemId.P
     }
 
     const listData = listDoc.data()!;
+    const access = await checkShareAccess(request, { id: listDoc.id, data: listData });
+    if (!access.ok) return access.response;
     const items: ShoppingItem[] = listData.items || [];
     const itemIndex = items.findIndex((item) => item.id === itemId);
 
@@ -101,6 +104,8 @@ export const DELETE = withActivityLog('next_api.kaimono.lists.listId.items.itemI
     }
 
     const listData = listDoc.data()!;
+    const access = await checkShareAccess(request, { id: listDoc.id, data: listData });
+    if (!access.ok) return access.response;
     const items: ShoppingItem[] = listData.items || [];
     const filtered = items.filter((item) => item.id !== itemId);
 

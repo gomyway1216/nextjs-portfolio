@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import * as settliService from '@/services/settliService';
+import { subscribeSharePasscode } from '@/services/sharePasscodeStore';
 import type {
   SettliGroup,
   Payment,
@@ -38,10 +39,10 @@ export function useSettliGroup(groupId: string | null): UseSettliGroupResult {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [requiresPasscode, setRequiresPasscode] = useState(false);
-  // The verified passcode itself is the access proof the server checks
-  // on every fetch (a boolean claim was bypassable).
-  const [knownPasscode, setKnownPasscode] = useState<string | null>(null);
 
+  // The verified passcode itself is the access proof the server checks on
+  // every request (reads and writes); the service keeps it in memory and
+  // sends it with each call for this group.
   const fetchGroup = useCallback(async () => {
     if (!groupId) {
       setGroup(null);
@@ -52,15 +53,15 @@ export function useSettliGroup(groupId: string | null): UseSettliGroupResult {
     setError(null);
 
     try {
-      const data = await settliService.getGroup(groupId, knownPasscode);
+      const data = await settliService.getGroup(groupId);
 
       // Check if passcode verification is required
       const passcodeData = data as SettliGroup | PasscodeRequiredGroup;
       if ('requiresPasscode' in passcodeData && passcodeData.requiresPasscode) {
         setRequiresPasscode(true);
         // Drop a passcode the server just rejected so we stop resending a
-        // known-bad secret on every refetch.
-        if (knownPasscode) setKnownPasscode(null);
+        // known-bad secret on every request.
+        settliService.forgetGroupPasscode(groupId);
         setGroup({
           id: passcodeData.id,
           name: passcodeData.name,
@@ -76,7 +77,7 @@ export function useSettliGroup(groupId: string | null): UseSettliGroupResult {
     } finally {
       setLoading(false);
     }
-  }, [groupId, knownPasscode]);
+  }, [groupId]);
 
   const handleVerifyPasscode = useCallback(async (passcode: string): Promise<boolean> => {
     if (!groupId) return false;
@@ -84,10 +85,9 @@ export function useSettliGroup(groupId: string | null): UseSettliGroupResult {
     try {
       const result = await settliService.verifyPasscode(groupId, passcode);
       if (result.verified) {
-        // Just store the passcode; the fetchGroup effect (keyed on
-        // knownPasscode) re-fetches with it — no duplicate request here.
-        setRequiresPasscode(false);
-        setKnownPasscode(passcode);
+        // Storing it notifies the subscriptions (this group, its payments
+        // and settlements), which re-fetch with it.
+        settliService.rememberGroupPasscode(groupId, passcode);
         return true;
       }
       return false;
@@ -100,6 +100,22 @@ export function useSettliGroup(groupId: string | null): UseSettliGroupResult {
     fetchGroup();
   }, [fetchGroup]);
 
+  // A refused request (for example a mutation after the passcode changed)
+  // brings the passcode prompt back; a newly verified passcode re-fetches.
+  useEffect(() => {
+    if (!groupId) return undefined;
+    const key = settliService.groupShareKey(groupId);
+    return subscribeSharePasscode((changedKey, event) => {
+      if (changedKey !== key) return;
+      if (event === 'required') {
+        setRequiresPasscode(true);
+      } else {
+        setRequiresPasscode(false);
+        fetchGroup();
+      }
+    });
+  }, [groupId, fetchGroup]);
+
   return {
     group,
     loading,
@@ -108,6 +124,17 @@ export function useSettliGroup(groupId: string | null): UseSettliGroupResult {
     verifyPasscode: handleVerifyPasscode,
     refetch: fetchGroup
   };
+}
+
+/** Re-run `refetch` once a passcode for this group has been verified. */
+function useRefetchOnGroupPasscode(groupId: string | null, refetch: () => void) {
+  useEffect(() => {
+    if (!groupId) return undefined;
+    const key = settliService.groupShareKey(groupId);
+    return subscribeSharePasscode((changedKey, event) => {
+      if (changedKey === key && event === 'set') refetch();
+    });
+  }, [groupId, refetch]);
 }
 
 // ============================================================================
@@ -145,7 +172,8 @@ export function useSettliGroupByShareCode(
     fetchGroup();
   }, [fetchGroup]);
 
-  // Share code access doesn't require passcode verification (for now)
+  // A protected group comes back as a name-only stub here; the group page
+  // (which the join page redirects to) asks for the passcode.
   const noOpVerify = useCallback(async (): Promise<boolean> => true, []);
 
   return {
@@ -198,6 +226,8 @@ export function useSettliPayments(groupId: string | null): UseSettliPaymentsResu
     fetchPayments();
   }, [fetchPayments]);
 
+  useRefetchOnGroupPasscode(groupId, fetchPayments);
+
   return { payments, loading, error, refetch: fetchPayments };
 }
 
@@ -242,6 +272,8 @@ export function useSettliSettlements(
   useEffect(() => {
     fetchSettlements();
   }, [fetchSettlements]);
+
+  useRefetchOnGroupPasscode(groupId, fetchSettlements);
 
   return { settlements, loading, error, refetch: fetchSettlements };
 }

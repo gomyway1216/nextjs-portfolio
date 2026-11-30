@@ -11,9 +11,26 @@ import { ItemCategory, ItemPriority, StoreType } from '@/types/kaimono';
 import { v4 as uuidv4 } from 'uuid';
 import { generateShareCode } from '@/lib/settliAlgorithm';
 import * as crypto from 'crypto';
+import type { DocumentData } from 'firebase-admin/firestore';
+import { hasShareAccess, passcodePromptBody } from '@/app/api/_lib/shareAccess';
 
 function simpleHash(passcode: string): string {
   return crypto.createHash('sha256').update(passcode).digest('hex');
+}
+
+function lockedListSummary(id: string, data: DocumentData) {
+  return {
+    ...passcodePromptBody(id, data),
+    date: data.date,
+    currency: data.currency,
+    members: [],
+    items: [],
+    stores: [],
+    isCompleted: data.isCompleted || false,
+    totalSpent: 0,
+    createdAt: data.createdAt?.toDate?.()?.toISOString() || data.createdAt,
+    updatedAt: data.updatedAt?.toDate?.()?.toISOString() || data.updatedAt,
+  };
 }
 
 // GET /api/kaimono/lists - Get user's lists (requires auth)
@@ -42,11 +59,17 @@ export const GET = withActivityLog('next_api.kaimono.lists.GET', async (request:
       return NextResponse.json({ lists: [], total: 0 });
     }
 
-    const lists: ShoppingList[] = [];
+    const lists: Array<ShoppingList | ReturnType<typeof lockedListSummary>> = [];
     for (const listId of listIds) {
       const listDoc = await db.collection(KAIMONO_LISTS_COLLECTION).doc(listId).get();
       if (listDoc.exists) {
         const data = listDoc.data()!;
+        // A history row alone is not access: a protected list the caller
+        // is not creator/member of is listed without its contents.
+        if (!hasShareAccess(data, user, null)) {
+          lists.push(lockedListSummary(listDoc.id, data));
+          continue;
+        }
         lists.push({
           id: listDoc.id,
           name: data.name,

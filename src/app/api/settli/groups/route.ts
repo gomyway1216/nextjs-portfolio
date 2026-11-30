@@ -10,10 +10,23 @@ import type { SettliGroup, CreateGroupInput, Member } from '@/types/settli';
 import { v4 as uuidv4 } from 'uuid';
 import { generateShareCode } from '@/lib/settliAlgorithm';
 import * as crypto from 'crypto';
+import type { DocumentData } from 'firebase-admin/firestore';
+import { hasShareAccess, passcodePromptBody } from '@/app/api/_lib/shareAccess';
 
 // Simple hash function for passcode
 function simpleHash(passcode: string): string {
   return crypto.createHash('sha256').update(passcode).digest('hex');
+}
+
+function lockedGroupSummary(id: string, data: DocumentData) {
+  return {
+    ...passcodePromptBody(id, data),
+    currency: data.currency,
+    members: [],
+    isSettled: data.isSettled || false,
+    createdAt: data.createdAt?.toDate?.()?.toISOString() || data.createdAt,
+    updatedAt: data.updatedAt?.toDate?.()?.toISOString() || data.updatedAt,
+  };
 }
 
 // GET /api/settli/groups - Get user's groups (requires auth)
@@ -47,11 +60,18 @@ export const GET = withActivityLog('next_api.settli.groups.GET', async (request:
     }
 
     // Fetch the actual groups
-    const groups: SettliGroup[] = [];
+    const groups: Array<SettliGroup | ReturnType<typeof lockedGroupSummary>> = [];
     for (const groupId of groupIds) {
       const groupDoc = await db.collection(SETTLI_GROUPS_COLLECTION).doc(groupId).get();
       if (groupDoc.exists) {
         const data = groupDoc.data()!;
+        // A history row alone is not access (rows were also written for
+        // share-link visits): a protected group the caller is not
+        // creator/member of is listed without members or amounts.
+        if (!hasShareAccess(data, user, null)) {
+          groups.push(lockedGroupSummary(groupDoc.id, data));
+          continue;
+        }
         groups.push({
           id: groupDoc.id,
           name: data.name,

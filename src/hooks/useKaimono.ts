@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import * as kaimonoService from '@/services/kaimonoService';
+import { subscribeSharePasscode } from '@/services/sharePasscodeStore';
 import type {
   ShoppingList,
   KaimonoUserHistory,
@@ -38,10 +39,10 @@ export function useKaimonoList(listId: string | null): UseKaimonoListResult {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [requiresPasscode, setRequiresPasscode] = useState(false);
-  // The verified passcode itself is the access proof the server checks
-  // on every fetch (a boolean claim was bypassable).
-  const [knownPasscode, setKnownPasscode] = useState<string | null>(null);
 
+  // The verified passcode itself is the access proof the server checks on
+  // every request (reads and writes); the service keeps it in memory and
+  // sends it with each call for this list.
   const fetchList = useCallback(async () => {
     if (!listId) {
       setList(null);
@@ -50,13 +51,13 @@ export function useKaimonoList(listId: string | null): UseKaimonoListResult {
     setLoading(true);
     setError(null);
     try {
-      const data = await kaimonoService.getList(listId, knownPasscode);
+      const data = await kaimonoService.getList(listId);
       const passcodeData = data as ShoppingList | PasscodeRequiredList;
       if ('requiresPasscode' in passcodeData && passcodeData.requiresPasscode) {
         setRequiresPasscode(true);
         // Drop a passcode the server just rejected so we stop resending a
-        // known-bad secret on every refetch.
-        if (knownPasscode) setKnownPasscode(null);
+        // known-bad secret on every request.
+        kaimonoService.forgetListPasscode(listId);
         setList({ id: passcodeData.id, name: passcodeData.name, hasPasscode: true } as ShoppingList);
       } else {
         setRequiresPasscode(false);
@@ -68,17 +69,15 @@ export function useKaimonoList(listId: string | null): UseKaimonoListResult {
     } finally {
       setLoading(false);
     }
-  }, [listId, knownPasscode]);
+  }, [listId]);
 
   const handleVerifyPasscode = useCallback(async (passcode: string): Promise<boolean> => {
     if (!listId) return false;
     try {
       const result = await kaimonoService.verifyPasscode(listId, passcode);
       if (result.verified) {
-        // Just store the passcode; the fetchList effect (keyed on
-        // knownPasscode) re-fetches with it — no duplicate request here.
-        setRequiresPasscode(false);
-        setKnownPasscode(passcode);
+        // Storing it notifies the subscription below, which re-fetches.
+        kaimonoService.rememberListPasscode(listId, passcode);
         return true;
       }
       return false;
@@ -90,6 +89,22 @@ export function useKaimonoList(listId: string | null): UseKaimonoListResult {
   useEffect(() => {
     fetchList();
   }, [fetchList]);
+
+  // A refused request (for example a mutation after the passcode changed)
+  // brings the passcode prompt back; a newly verified passcode re-fetches.
+  useEffect(() => {
+    if (!listId) return undefined;
+    const key = kaimonoService.listShareKey(listId);
+    return subscribeSharePasscode((changedKey, event) => {
+      if (changedKey !== key) return;
+      if (event === 'required') {
+        setRequiresPasscode(true);
+      } else {
+        setRequiresPasscode(false);
+        fetchList();
+      }
+    });
+  }, [listId, fetchList]);
 
   return {
     list,

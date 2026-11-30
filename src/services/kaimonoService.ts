@@ -1,4 +1,10 @@
 import { auth } from '@/lib/firebaseConnect';
+import {
+  clearSharePasscode,
+  setSharePasscode,
+  sharePasscodeHeaders,
+  throwForResponse,
+} from './sharePasscodeStore';
 import type {
   ShoppingList,
   ShoppingListsResponse,
@@ -17,6 +23,20 @@ import type {
 
 const BASE_URL = '/api/kaimono';
 
+/** Key of a list in the in-memory share passcode store. */
+export function listShareKey(listId: string): string {
+  return `kaimono:${listId}`;
+}
+
+/** Remember a verified passcode for this session; every list request sends it. */
+export function rememberListPasscode(listId: string, passcode: string) {
+  setSharePasscode(listShareKey(listId), passcode);
+}
+
+export function forgetListPasscode(listId: string) {
+  clearSharePasscode(listShareKey(listId));
+}
+
 async function getAuthHeaders(): Promise<Record<string, string>> {
   const user = auth.currentUser;
   if (!user) return {};
@@ -26,7 +46,8 @@ async function getAuthHeaders(): Promise<Record<string, string>> {
 
 async function apiCall<T>(
   url: string,
-  options: RequestInit = {}
+  options: RequestInit = {},
+  shareKey?: string
 ): Promise<T> {
   const headers = await getAuthHeaders();
   const response = await fetch(url, {
@@ -34,12 +55,13 @@ async function apiCall<T>(
     headers: {
       'Content-Type': 'application/json',
       ...headers,
+      ...sharePasscodeHeaders(shareKey),
       ...options.headers,
     },
   });
   const data = await response.json();
   if (!response.ok) {
-    throw new Error(data.error || 'API request failed');
+    throwForResponse(shareKey, response.status, data);
   }
   return data;
 }
@@ -53,11 +75,9 @@ export async function getLists(): Promise<ShoppingListsResponse> {
 }
 
 // The verified passcode (not a boolean claim) is the access proof —
-// the server hash-compares it on every request.
-export async function getList(listId: string, passcode?: string | null): Promise<ShoppingList> {
-  return apiCall<ShoppingList>(`${BASE_URL}/lists/${listId}`, {
-    headers: passcode ? { 'x-share-passcode': passcode } : undefined,
-  });
+// the server hash-compares it on every request, reads and writes alike.
+export async function getList(listId: string): Promise<ShoppingList> {
+  return apiCall<ShoppingList>(`${BASE_URL}/lists/${listId}`, {}, listShareKey(listId));
 }
 
 export async function getListByShareCode(shareCode: string): Promise<ShoppingList> {
@@ -78,13 +98,13 @@ export async function updateList(
   return apiCall<{ message: string }>(`${BASE_URL}/lists/${listId}`, {
     method: 'PUT',
     body: JSON.stringify(input),
-  });
+  }, listShareKey(listId));
 }
 
 export async function deleteList(listId: string): Promise<{ message: string }> {
   return apiCall<{ message: string }>(`${BASE_URL}/lists/${listId}`, {
     method: 'DELETE',
-  });
+  }, listShareKey(listId));
 }
 
 export async function verifyPasscode(
@@ -110,7 +130,8 @@ export async function addItems(
     {
       method: 'POST',
       body: JSON.stringify({ items }),
-    }
+    },
+    listShareKey(listId)
   );
 }
 
@@ -124,7 +145,8 @@ export async function updateItem(
     {
       method: 'PUT',
       body: JSON.stringify(input),
-    }
+    },
+    listShareKey(listId)
   );
 }
 
@@ -136,7 +158,8 @@ export async function deleteItem(
     `${BASE_URL}/lists/${listId}/items/${itemId}`,
     {
       method: 'DELETE',
-    }
+    },
+    listShareKey(listId)
   );
 }
 
@@ -148,7 +171,8 @@ export async function toggleItem(
     `${BASE_URL}/lists/${listId}/items/${itemId}/toggle`,
     {
       method: 'PATCH',
-    }
+    },
+    listShareKey(listId)
   );
 }
 
@@ -215,5 +239,5 @@ export async function generateQRCode(listId: string): Promise<QRCodeResponse> {
   return apiCall<QRCodeResponse>(`${BASE_URL}/qrcode`, {
     method: 'POST',
     body: JSON.stringify({ groupId: listId }),
-  });
+  }, listShareKey(listId));
 }

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getFirestore, getServerTimestamp } from '@/lib/firebase-admin';
 import { getOptionalUser } from '@/lib/auth-utils';
 import { withActivityLog } from '@/app/api/_lib/withActivityLog';
+import { checkShareAccess } from '@/app/api/_lib/shareAccess';
 import { validateParticipantSplits } from '../../../_lib/validatePayment';
 import {
   SETTLI_GROUPS_COLLECTION,
@@ -24,6 +25,8 @@ export const GET = withActivityLog('next_api.settli.groups.groupId.payments.GET'
     if (!groupDoc.exists) {
       return NextResponse.json({ error: 'Group not found' }, { status: 404 });
     }
+    const access = await checkShareAccess(request, { id: groupDoc.id, data: groupDoc.data()! });
+    if (!access.ok) return access.response;
 
     const snapshot = await db
       .collection(SETTLI_PAYMENTS_COLLECTION)
@@ -116,6 +119,9 @@ export const POST = withActivityLog('next_api.settli.groups.groupId.payments.POS
     }
 
     const groupData = groupDoc.data()!;
+    const access = await checkShareAccess(request, { id: groupDoc.id, data: groupData }, user);
+    if (!access.ok) return access.response;
+
     const members = groupData.members || [];
 
     // Validate payer exists

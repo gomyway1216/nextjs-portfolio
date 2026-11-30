@@ -37,7 +37,10 @@ export const GET = withActivityLog('next_api.kuizu.share.shareCode.GET', async (
       category: data.category,
       difficulty: data.difficulty,
       questionCount: data.questionCount,
-      questions: data.questions || [],
+      // A passcode-protected quiz shows its card here but not its questions
+      // (and their answers): those come from /api/kuizu/custom/[quizId] once
+      // the passcode is given.
+      questions: data.hasPasscode ? [] : data.questions || [],
       timePerQuestion: data.timePerQuestion,
       createdBy: data.createdBy,
       isCustom: data.isCustom,

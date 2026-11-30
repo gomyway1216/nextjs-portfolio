@@ -122,9 +122,8 @@ export const POST = withActivityLog('next_api.kuizu.questions.POST', async (requ
     );
   } catch (error) {
     console.error('Error creating kuizu question:', error);
-    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
     return NextResponse.json(
-      { error: 'Failed to create question', details: errorMessage },
+      { error: 'Failed to create question' },
       { status: 500 }
     );
   }

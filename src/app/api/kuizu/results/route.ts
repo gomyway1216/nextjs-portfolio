@@ -62,9 +62,8 @@ export const POST = withActivityLog('next_api.kuizu.results.POST', async (reques
     );
   } catch (error) {
     console.error('Error saving kuizu result:', error);
-    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
     return NextResponse.json(
-      { error: 'Failed to save result', details: errorMessage },
+      { error: 'Failed to save result' },
       { status: 500 }
     );
   }

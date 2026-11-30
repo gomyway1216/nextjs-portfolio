@@ -1,4 +1,4 @@
-import { ensureAdmin } from '@/lib/auth-utils';
+import { ensureAdmin, getOptionalAdmin } from '@/lib/auth-utils';
 import { getFirestore,getServerTimestamp } from '@/lib/firebase-admin';
 import type { CreateHobbyItemInput } from '@/types/hobby';
 import { NextRequest,NextResponse } from 'next/server';
@@ -21,15 +21,24 @@ export const GET = withActivityLog('next_api.hobbies.items.GET', async (request:
     const url = new URL(getCloudFunctionUrl('getHobbyItems'));
 
     // Forward query parameters to Cloud Function
-    const params = ['hobbyId', 'sortType', 'search', 'limit', 'lastId', 'includePrivate'];
+    const params = ['hobbyId', 'sortType', 'search', 'limit', 'lastId'];
     params.forEach((param) => {
       const value = searchParams.get(param);
       if (value) url.searchParams.set(param, value);
     });
 
+    // Private items only for a verified admin, as the single-item and
+    // related-items routes already decide on this server. The flag used to be
+    // forwarded for anyone, without the caller's token.
+    const headers: Record<string, string> = {};
+    if (searchParams.get('includePrivate') === 'true' && (await getOptionalAdmin(request))) {
+      url.searchParams.set('includePrivate', 'true');
+      headers.Authorization = request.headers.get('authorization')!;
+    }
+
     console.log('[Hobby API] GET items:', url.toString());
 
-    const response = await fetch(url.toString());
+    const response = await fetch(url.toString(), { headers });
     const data = await response.json();
 
     if (!response.ok || !data.success) {

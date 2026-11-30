@@ -188,9 +188,8 @@ export const POST = withActivityLog('next_api.kaimono.lists.POST', async (reques
     );
   } catch (error) {
     console.error('Error creating kaimono list:', error);
-    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
     return NextResponse.json(
-      { error: 'Failed to create shopping list', details: errorMessage },
+      { error: 'Failed to create shopping list' },
       { status: 500 }
     );
   }

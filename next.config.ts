@@ -31,6 +31,9 @@ const nextConfig: NextConfig = {
   // Disable React StrictMode to suppress warnings from third-party packages
   reactStrictMode: false,
 
+  // Don't advertise the framework in an `X-Powered-By` response header.
+  poweredByHeader: false,
+
   experimental: {
     // How Turbopack groups CSS modules into the stylesheets a route links. The default ("loose") merged the
     // modules of unrelated routes into shared files: every medal machine linked Baccarat's, Blackjack's,

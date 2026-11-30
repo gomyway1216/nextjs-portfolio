@@ -1,22 +1,23 @@
-const PLACEHOLDER_ORIGIN = 'https://same-origin.invalid';
+// Any origin works as the base: only whether the target stays on it matters.
+const BASE = 'https://same-origin.invalid';
 
 /**
- * The same-origin path to send a visitor to after signing in, or `fallback`.
+ * The same-origin path (with query and hash) a `?redirect=` value points at, or `fallback`.
  *
- * A prefix check on the raw value is not enough: the URL parser treats `\` as
- * `/` and drops tabs and newlines, so `/\host` or `/<tab>/host` pass a
- * "starts with `/` but not `//`" test and still navigate to another site. The
- * value is resolved the way the browser will resolve it, and kept only if it
- * stays on this origin.
+ * Checking the raw string (`startsWith('/') && !startsWith('//')`) is not enough: the URL parser
+ * treats `\` as `/` and drops tabs and newlines, so `/\evil.example` and `/\t/evil.example` both
+ * resolve to another host. Resolving the value the way the browser will and comparing origins
+ * catches those. The resolved path is checked too: dot segments collapse, so `/.//evil.example`
+ * resolves on this origin to the path `//evil.example`, which is itself protocol-relative.
  */
 export function safeRedirectPath(raw: string | null | undefined, fallback = '/'): string {
   if (!raw || !raw.startsWith('/')) return fallback;
   let url: URL;
   try {
-    url = new URL(raw, PLACEHOLDER_ORIGIN);
+    url = new URL(raw, BASE);
   } catch {
     return fallback;
   }
-  if (url.origin !== PLACEHOLDER_ORIGIN) return fallback;
+  if (url.origin !== BASE || url.pathname.startsWith('//')) return fallback;
   return `${url.pathname}${url.search}${url.hash}`;
 }

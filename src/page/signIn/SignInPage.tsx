@@ -39,7 +39,7 @@ const SignInPage = () => {
   const [redirecting, setRedirecting] = useState(false);
 
   const searchParams = useSearchParams();
-  // Only same-origin paths: no `//host`, `/\host` or other open redirects.
+  // Only same-origin paths: `//evil.com`, `/\evil.com` and the like fall back to `/`.
   const redirectPath = safeRedirectPath(searchParams.get('redirect'));
 
   const {

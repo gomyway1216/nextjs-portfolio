@@ -12,8 +12,12 @@ interface RouteParams {
 export const POST = withActivityLog('next_api.kuizu.custom.quizId.verify.POST', async (request: NextRequest, { params }: RouteParams) => {
   try {
     const { quizId } = await params;
-    const body = await request.json();
-    const { passcode } = body;
+    let passcode: unknown;
+    try {
+      passcode = (await request.json())?.passcode;
+    } catch {
+      return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
+    }
 
     if (typeof passcode !== 'string' || !passcode) {
       return NextResponse.json(

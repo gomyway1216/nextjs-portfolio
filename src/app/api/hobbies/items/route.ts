@@ -31,9 +31,10 @@ export const GET = withActivityLog('next_api.hobbies.items.GET', async (request:
     // related-items routes already decide on this server. The flag used to be
     // forwarded for anyone, without the caller's token.
     const headers: Record<string, string> = {};
-    if (searchParams.get('includePrivate') === 'true' && (await getOptionalAdmin(request))) {
+    const authHeader = request.headers.get('authorization');
+    if (searchParams.get('includePrivate') === 'true' && authHeader && (await getOptionalAdmin(request))) {
       url.searchParams.set('includePrivate', 'true');
-      headers.Authorization = request.headers.get('authorization')!;
+      headers.Authorization = authHeader;
     }
 
     console.log('[Hobby API] GET items:', url.toString());

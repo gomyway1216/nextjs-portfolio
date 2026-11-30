@@ -45,6 +45,13 @@ describe('GET /api/hobbies/items', () => {
     expect(headers).not.toHaveProperty('Authorization');
   });
 
+  it('does not ask for private items without a bearer token', async () => {
+    mocks.getOptionalAdmin.mockResolvedValue({ uid: 'admin', isAdmin: true });
+    const { url, headers } = await list();
+    expect(url.searchParams.has('includePrivate')).toBe(false);
+    expect(headers).not.toHaveProperty('Authorization');
+  });
+
   it("asks for private items, with the admin's token, for the admin", async () => {
     mocks.getOptionalAdmin.mockResolvedValue({ uid: 'admin', isAdmin: true });
     const { url, headers } = await list({ authorization: 'Bearer admin-token' });

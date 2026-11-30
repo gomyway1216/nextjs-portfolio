@@ -117,6 +117,11 @@ describe('passcode-protected custom quizzes', () => {
     expect((await verify(PASSCODE)).status).toBe(200);
     expect((await verify('guess')).status).toBe(401);
     expect((await verify(['not', 'a', 'string'])).status).toBe(400);
+    const malformed = await (POST as unknown as Route)(
+      new NextRequest('https://example.com/api/kuizu/custom/quiz-1/verify', { method: 'POST', body: '{not json' }),
+      context({ quizId: 'quiz-1' }),
+    );
+    expect(malformed.status).toBe(400);
   });
 });
 

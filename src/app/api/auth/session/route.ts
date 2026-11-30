@@ -3,11 +3,18 @@ import { getAuth } from '@/lib/firebase-admin';
 import { isAdmin } from '@/lib/auth-utils';
 
 import { withActivityLog } from '@/app/api/_lib/withActivityLog';
+import { isCrossSiteRequest } from '@/app/api/_lib/sameOrigin';
+
 const SESSION_COOKIE_NAME = '__session';
 const SESSION_EXPIRY_MS = 60 * 60 * 24 * 14 * 1000; // 14 days
 const headers = { 'Cache-Control': 'private, no-store' };
+// The session cookie is set and cleared only from this site's own pages: a
+// cross-site form post could otherwise sign a visitor into someone else's
+// account, or out of their own.
+const crossSite = () => NextResponse.json({ error: 'Forbidden' }, { status: 403, headers });
 
 export const POST = withActivityLog('next_api.auth.session.POST', async (request: NextRequest) => {
+  if (isCrossSiteRequest(request)) return crossSite();
   try {
     const { idToken } = await request.json();
 
@@ -46,7 +53,8 @@ export const POST = withActivityLog('next_api.auth.session.POST', async (request
   }
 });
 
-export const DELETE = withActivityLog('next_api.auth.session.DELETE', async () => {
+export const DELETE = withActivityLog('next_api.auth.session.DELETE', async (request: NextRequest) => {
+  if (isCrossSiteRequest(request)) return crossSite();
   const response = NextResponse.json({ status: 'ok' }, { headers });
   response.cookies.set(SESSION_COOKIE_NAME, '', {
     maxAge: 0,

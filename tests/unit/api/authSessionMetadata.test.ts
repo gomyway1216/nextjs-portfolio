@@ -10,6 +10,7 @@ vi.mock('@/lib/auth-utils', () => ({ isAdmin: mocks.isAdmin }));
 vi.mock('@/app/api/_lib/withActivityLog', () => ({ withActivityLog: (_: string, fn: unknown) => fn }));
 import { POST as sync, DELETE as signOut } from '@/app/api/auth/session/route';
 import { POST as restore } from '@/app/api/auth/client-token/route';
+import { GET as verify } from '@/app/api/auth/verify/route';
 type Route = (req: NextRequest) => Promise<Response>;
 
 beforeEach(() => {
@@ -78,5 +79,59 @@ describe('verified session UI metadata', () => {
     const deleted = await (signOut as Route)(request);
     expect(deleted.headers.get('cache-control')).toBe('private, no-store');
     expect(deleted.headers.get('set-cookie')).toContain('Max-Age=0');
+  });
+});
+
+describe('cross-site requests', () => {
+  const evil = { origin: 'https://evil.example' };
+  it('refuses to set a session cookie from another site', async () => {
+    const response = await (sync as Route)(new NextRequest('https://example.com/api/auth/session', {
+      method: 'POST', headers: evil, body: JSON.stringify({ idToken: 'attacker-id-token' }),
+    }));
+    expect(response.status).toBe(403);
+    expect(response.headers.get('set-cookie')).toBeNull();
+    expect(mocks.verifyIdToken).not.toHaveBeenCalled();
+    expect(mocks.createSessionCookie).not.toHaveBeenCalled();
+  });
+  it('refuses to clear the session cookie from another site', async () => {
+    const response = await (signOut as Route)(new NextRequest('https://example.com/api/auth/session', {
+      method: 'DELETE', headers: evil,
+    }));
+    expect(response.status).toBe(403);
+    expect(response.headers.get('set-cookie')).toBeNull();
+  });
+  it('refuses to mint a token from the session cookie for another site', async () => {
+    const response = await (restore as Route)(new NextRequest('https://example.com/api/auth/client-token', {
+      method: 'POST', headers: { ...evil, cookie: '__session=test-session' },
+    }));
+    expect(response.status).toBe(403);
+    expect(mocks.createCustomToken).not.toHaveBeenCalled();
+  });
+  it("accepts the site's own requests", async () => {
+    const response = await (sync as Route)(new NextRequest('https://example.com/api/auth/session', {
+      method: 'POST', headers: { origin: 'https://example.com' }, body: JSON.stringify({ idToken: 'test-id-token' }),
+    }));
+    expect(response.status).toBe(200);
+    expect(response.headers.get('set-cookie')).toContain('HttpOnly');
+  });
+});
+
+describe('/api/auth/verify', () => {
+  it('marks every answer private and uncacheable', async () => {
+    const ok = await (verify as Route)(new NextRequest('https://example.com/api/auth/verify', {
+      headers: { cookie: '__session=test-session' },
+    }));
+    expect(ok.status).toBe(200);
+    expect(ok.headers.get('cache-control')).toBe('private, no-store');
+    const missing = await (verify as Route)(new NextRequest('https://example.com/api/auth/verify'));
+    expect(missing.status).toBe(401);
+    expect(missing.headers.get('cache-control')).toBe('private, no-store');
+    mocks.verifySessionCookie.mockRejectedValueOnce(new Error('revoked'));
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const invalid = await (verify as Route)(new NextRequest('https://example.com/api/auth/verify', {
+      headers: { cookie: '__session=revoked' },
+    }));
+    expect(invalid.status).toBe(401);
+    expect(invalid.headers.get('cache-control')).toBe('private, no-store');
   });
 });

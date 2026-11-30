@@ -47,7 +47,9 @@ export function useKuizuCustomQuiz(
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [requiresPasscode, setRequiresPasscode] = useState(false);
-  const [verified, setVerified] = useState(false);
+  // The verified passcode itself is the access proof the server checks on
+  // every fetch (a boolean claim was bypassable).
+  const [knownPasscode, setKnownPasscode] = useState<string | null>(null);
 
   const fetchQuiz = useCallback(async () => {
     if (!quizId) {
@@ -57,10 +59,12 @@ export function useKuizuCustomQuiz(
     setLoading(true);
     setError(null);
     try {
-      const data = await kuizuService.getCustomQuiz(quizId, verified);
+      const data = await kuizuService.getCustomQuiz(quizId, knownPasscode);
       const passcodeData = data as Quiz | PasscodeRequiredQuiz;
       if ('requiresPasscode' in passcodeData && passcodeData.requiresPasscode) {
         setRequiresPasscode(true);
+        // Drop a passcode the server just rejected so it isn't resent.
+        if (knownPasscode) setKnownPasscode(null);
         setQuiz({
           id: passcodeData.id,
           title: passcodeData.title,
@@ -76,7 +80,7 @@ export function useKuizuCustomQuiz(
     } finally {
       setLoading(false);
     }
-  }, [quizId, verified]);
+  }, [quizId, knownPasscode]);
 
   const handleVerifyPasscode = useCallback(
     async (passcode: string): Promise<boolean> => {
@@ -84,10 +88,10 @@ export function useKuizuCustomQuiz(
       try {
         const result = await kuizuService.verifyQuizPasscode(quizId, passcode);
         if (result.verified) {
-          setVerified(true);
-          setRequiresPasscode(false);
-          const data = await kuizuService.getCustomQuiz(quizId, true);
-          setQuiz(data);
+          // The fetchQuiz effect (keyed on knownPasscode) re-fetches with it
+          // and clears requiresPasscode once the full quiz is in: clearing it
+          // here would render the questions view over the stub for a frame.
+          setKnownPasscode(passcode);
           return true;
         }
         return false;

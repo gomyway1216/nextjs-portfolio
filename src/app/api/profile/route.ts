@@ -49,10 +49,7 @@ export const GET = withActivityLog('next_api.profile.GET', async () => {
       endpoint,
     });
     return NextResponse.json(
-      {
-        error: 'Failed to fetch profile',
-        details: error instanceof Error ? error.message : 'Unknown error'
-      },
+      { error: 'Failed to fetch profile' },
       { status: 500 }
     );
   }

@@ -199,9 +199,8 @@ export const POST = withActivityLog('next_api.settli.groups.POST', async (reques
     );
   } catch (error) {
     console.error('Error creating settli group:', error);
-    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
     return NextResponse.json(
-      { error: 'Failed to create settli group', details: errorMessage },
+      { error: 'Failed to create settli group' },
       { status: 500 }
     );
   }

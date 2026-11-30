@@ -1,12 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getFirestore } from '@/lib/firebase-admin';
 import { KUIZU_CUSTOM_QUIZZES_COLLECTION } from '../../../../constants';
-import * as crypto from 'crypto';
-
 import { withActivityLog } from '@/app/api/_lib/withActivityLog';
-function simpleHash(passcode: string): string {
-  return crypto.createHash('sha256').update(passcode).digest('hex');
-}
+import { isPasscodeSatisfied } from '@/app/api/_lib/sharePasscode';
 
 interface RouteParams {
   params: Promise<{ quizId: string }>;
@@ -16,10 +12,14 @@ interface RouteParams {
 export const POST = withActivityLog('next_api.kuizu.custom.quizId.verify.POST', async (request: NextRequest, { params }: RouteParams) => {
   try {
     const { quizId } = await params;
-    const body = await request.json();
-    const { passcode } = body;
+    let passcode: unknown;
+    try {
+      passcode = (await request.json())?.passcode;
+    } catch {
+      return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
+    }
 
-    if (!passcode) {
+    if (typeof passcode !== 'string' || !passcode) {
       return NextResponse.json(
         { error: 'Passcode is required' },
         { status: 400 }
@@ -39,7 +39,7 @@ export const POST = withActivityLog('next_api.kuizu.custom.quizId.verify.POST', 
       return NextResponse.json({ verified: true });
     }
 
-    const verified = simpleHash(passcode) === data.passcodeHash;
+    const verified = isPasscodeSatisfied(true, data.passcodeHash, passcode);
 
     if (!verified) {
       return NextResponse.json(

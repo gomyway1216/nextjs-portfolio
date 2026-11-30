@@ -94,14 +94,15 @@ export async function getCustomQuizzes(): Promise<QuizzesResponse> {
   return apiCall<QuizzesResponse>(`${BASE_URL}/custom`);
 }
 
+// The verified passcode (not a boolean claim) is the access proof — the
+// server hash-compares it on every request.
 export async function getCustomQuiz(
   quizId: string,
-  verified = false
+  passcode?: string | null
 ): Promise<Quiz> {
-  const url = verified
-    ? `${BASE_URL}/custom/${quizId}?verified=true`
-    : `${BASE_URL}/custom/${quizId}`;
-  return apiCall<Quiz>(url);
+  return apiCall<Quiz>(`${BASE_URL}/custom/${quizId}`, {
+    headers: passcode ? { 'x-share-passcode': passcode } : undefined,
+  });
 }
 
 export async function getCustomQuizByShareCode(

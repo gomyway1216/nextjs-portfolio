@@ -1,18 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getFirestore } from '@/lib/firebase-admin';
-import { ensureValidUser } from '@/lib/auth-utils';
+import { ensureAdmin } from '@/lib/auth-utils';
 import { clientIpFrom, isRateLimited } from '@/lib/rateLimit';
 import { CONTACT_COLLECTION } from '@/app/api/constants';
 
 import { withActivityLog } from '@/app/api/_lib/withActivityLog';
 /**
- * GET /api/contacts
- * Get all contacts
- * Requires authentication
+ * GET /api/contact
+ * Every message sent through the contact form (names, emails, messages).
+ * Admin only: any visitor can hold a valid (anonymous) Firebase token.
  */
 export const GET = withActivityLog('next_api.contact.GET', async (request: NextRequest) => {
   try {
-    const { user, response } = await ensureValidUser(request);
+    const { user, response } = await ensureAdmin(request);
     if (!user) {
       return response!;
     }

@@ -56,6 +56,6 @@ jobs:
         continue-on-error: true
         run: |
           if ! npm audit --omit=dev --audit-level=moderate; then
-            echo "::warning title=npm audit (production, moderate)::Production dependencies have moderate advisories. See the step log."
+            echo "::warning title=npm audit - production moderate advisories::Production dependencies have moderate advisories. See the step log."
             exit 1
           fi

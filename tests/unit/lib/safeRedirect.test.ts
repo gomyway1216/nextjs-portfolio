@@ -26,13 +26,21 @@ describe('safeRedirectPath', () => {
     '/\t/evil.example',
     '/\n/evil.example',
     '\\\\evil.example',
+    '/.//evil.example',
+    '/..//evil.example',
+    '/%2e//evil.example',
+    '/%2e%2e//evil.example',
+    '/a/..//evil.example',
   ])('rejects %j, which leaves the site', (raw) => {
     expect(safeRedirectPath(raw)).toBe('/');
   });
 
   it('never returns a value the browser would resolve to another origin', () => {
     const origin = 'https://www.meetyudai.com';
-    for (const raw of ['/a', '/\\evil.example', '/\t/evil.example', '//evil.example', '/%2F/evil.example']) {
+    for (const raw of [
+      '/a', '/\\evil.example', '/\t/evil.example', '//evil.example', '/%2F/evil.example',
+      '/.//evil.example', '/..//evil.example', '/%2e%2e//evil.example', '/a/b/../..//evil.example',
+    ]) {
       expect(new URL(safeRedirectPath(raw), origin).origin).toBe(origin);
     }
   });

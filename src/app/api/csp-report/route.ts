@@ -14,25 +14,32 @@ const MAX_FIELD_LENGTH = 160;
 
 const noContent = () => new Response(null, { status: 204 });
 
-async function readCappedBody(request: NextRequest): Promise<string | null> {
+type BodyResult = { text: string } | 'too-large' | 'unreadable';
+
+async function readCappedBody(request: NextRequest): Promise<BodyResult> {
   const declared = Number(request.headers.get('content-length'));
-  if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) return null;
-  if (!request.body) return '';
+  if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) return 'too-large';
+  if (!request.body) return { text: '' };
 
   const reader = request.body.getReader();
-  const chunks: Uint8Array[] = [];
+  const body = new Uint8Array(MAX_BODY_BYTES);
   let size = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > MAX_BODY_BYTES) {
-      await reader.cancel().catch(() => {});
-      return null;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (size + value.byteLength > MAX_BODY_BYTES) {
+        await reader.cancel().catch(() => {});
+        return 'too-large';
+      }
+      body.set(value, size);
+      size += value.byteLength;
     }
-    chunks.push(value);
+  } catch {
+    // The client went away or the stream broke mid-body.
+    return 'unreadable';
   }
-  return new TextDecoder().decode(Buffer.concat(chunks));
+  return { text: new TextDecoder().decode(body.subarray(0, size)) };
 }
 
 function clean(value: unknown): string {
@@ -105,19 +112,22 @@ function violationsFrom(payload: unknown): Violation[] {
 }
 
 export async function POST(request: NextRequest): Promise<Response> {
+  // The instance quota first: once it is spent, requests stop here without adding a per-IP key to the shared
+  // limiter, whose oldest keys are evicted at its size cap (that could otherwise evict, and so reset, this quota).
   if (
-    isRateLimited(`csp-report:${clientIpFrom(request)}`, PER_IP) ||
-    isRateLimited('csp-report:instance', PER_INSTANCE)
+    isRateLimited('csp-report:instance', PER_INSTANCE) ||
+    isRateLimited(`csp-report:${clientIpFrom(request)}`, PER_IP)
   ) {
     return new Response(null, { status: 429 });
   }
 
   const body = await readCappedBody(request);
-  if (body === null) return new Response(null, { status: 413 });
+  if (body === 'too-large') return new Response(null, { status: 413 });
+  if (body === 'unreadable') return new Response(null, { status: 400 });
 
   let payload: unknown;
   try {
-    payload = JSON.parse(body);
+    payload = JSON.parse(body.text);
   } catch {
     return new Response(null, { status: 400 });
   }

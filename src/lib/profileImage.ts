@@ -1,10 +1,7 @@
-export const ALLOWED_PROFILE_IMAGE_HOSTS = new Set([
-  'firebasestorage.googleapis.com',
-  'storage.googleapis.com',
-  'upload.wikimedia.org',
-  'picsum.photos',
-  'cdn.myanimelist.net',
-]);
+import { REMOTE_IMAGE_HOSTS, isAllowedRemoteImageUrl } from './imageRemotePatterns';
+
+// The same hosts and buckets next/image accepts (next.config.ts), so a saved URL always renders.
+export const ALLOWED_PROFILE_IMAGE_HOSTS = REMOTE_IMAGE_HOSTS;
 
 export function normalizeProfileImageUrl(input: unknown): string | undefined {
   if (input === undefined) return undefined;
@@ -32,6 +29,10 @@ export function normalizeProfileImageUrl(input: unknown): string | undefined {
 
   if (!ALLOWED_PROFILE_IMAGE_HOSTS.has(url.hostname)) {
     throw new Error(`Profile image host is not supported: ${url.hostname}`);
+  }
+
+  if (!isAllowedRemoteImageUrl(url)) {
+    throw new Error('Profile image URL must be in one of this site\'s storage buckets');
   }
 
   return value;

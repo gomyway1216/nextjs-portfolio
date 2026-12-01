@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 import { execSync } from "node:child_process";
 import packageJson from "./package.json";
+import { REMOTE_IMAGE_PATTERNS } from "./src/lib/imageRemotePatterns";
 
 function readGitSha(): string {
   try {
@@ -136,45 +137,8 @@ const nextConfig: NextConfig = {
   // Image optimization configuration
   images: {
     qualities: [75, 95],
-    // Every remote image rendered through next/image must match one of these, and /_next/image refuses (400) any
-    // other URL. The Google Storage hosts serve every public bucket in the world, so they are pinned to this
-    // site's own buckets: otherwise the optimizer would fetch, resize and cache images from anyone's bucket on
-    // this site's bill. Bucket names come from the upload routes (bucket.name of the default bucket), the
-    // migration scripts' TARGET_BUCKET and the content the live site renders.
-    remotePatterns: [
-      // Download-token URLs (src/app/api/profile/photo, Firebase console uploads, the home slider portrait).
-      {
-        protocol: 'https',
-        hostname: 'firebasestorage.googleapis.com',
-        pathname: '/v0/b/yudai-portfolio.appspot.com/o/**',
-      },
-      // The legacy blog/hobby bucket that imported hobby items were first stored in (scripts/helloalone-backup.json).
-      {
-        protocol: 'https',
-        hostname: 'firebasestorage.googleapis.com',
-        pathname: '/v0/b/yudai-blog.appspot.com/o/**',
-      },
-      // Public object URLs (src/app/api/image, blog and project images, migrated hobby images).
-      {
-        protocol: 'https',
-        hostname: 'storage.googleapis.com',
-        pathname: '/yudai-portfolio.appspot.com/**',
-      },
-      // Hobby item images and profile images may still point at these (src/lib/profileImage.ts allows them).
-      {
-        protocol: 'https',
-        hostname: 'upload.wikimedia.org',
-      },
-      // Hobby category covers and items (fish, trains) use picsum placeholders.
-      {
-        protocol: 'https',
-        hostname: 'picsum.photos',
-      },
-      {
-        protocol: 'https',
-        hostname: 'cdn.myanimelist.net',
-      },
-    ],
+    // Remote images are limited to this site's own storage buckets and a few hosts; see src/lib/imageRemotePatterns.ts.
+    remotePatterns: REMOTE_IMAGE_PATTERNS,
   },
 
   // Webpack configuration to suppress source map warnings

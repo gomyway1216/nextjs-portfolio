@@ -124,6 +124,51 @@ describe('POST /api/csp-report', () => {
     expect((await POST(post(legacyReport))).status).toBe(204);
   });
 
+  it('checks the instance quota before touching the per-address one, so a spent quota adds no limiter keys', async () => {
+    const calls: string[] = [];
+    vi.doMock('@/lib/rateLimit', () => ({
+      clientIpFrom: () => '198.51.100.7',
+      isRateLimited: (key: string) => {
+        calls.push(key);
+        return key === 'csp-report:instance';
+      },
+    }));
+    try {
+      const { POST } = await import('@/app/api/csp-report/route');
+      expect((await POST(post(legacyReport))).status).toBe(429);
+      expect(calls).toEqual(['csp-report:instance']);
+      expect(warn).not.toHaveBeenCalled();
+    } finally {
+      vi.doUnmock('@/lib/rateLimit');
+    }
+  });
+
+  it('stops answering every address once the instance quota is spent', async () => {
+    const { POST } = await import('@/app/api/csp-report/route');
+    let accepted = 0;
+    for (let i = 0; i < 300; i += 1) if ((await POST(post('{}', { ip: `10.0.${i >> 8}.${i & 255}` }))).status === 204) accepted += 1;
+    expect(accepted).toBe(300);
+    expect((await POST(post(legacyReport, { ip: '10.9.9.9' }))).status).toBe(429);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('answers 400 when the body stream breaks mid-read', async () => {
+    const { POST } = await import('@/app/api/csp-report/route');
+    let sent = false;
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        if (!sent) {
+          sent = true;
+          controller.enqueue(new TextEncoder().encode('{"csp-report":'));
+        } else {
+          controller.error(new Error('client went away'));
+        }
+      },
+    });
+    expect((await POST(post(stream))).status).toBe(400);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
   it('accepts POST only', async () => {
     const route = await import('@/app/api/csp-report/route');
     expect(Object.keys(route).filter((name) => /^[A-Z]+$/.test(name))).toEqual(['POST']);

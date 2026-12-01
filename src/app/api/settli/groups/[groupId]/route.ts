@@ -7,7 +7,9 @@ import {
   isShareCreator,
   passcodePromptBody,
   requireShareCreator,
+  SHARE_PASSCODE_HEADER,
 } from '@/app/api/_lib/shareAccess';
+import { recordShareVisit } from '../../_lib/shareVisit';
 import { withActivityLog } from '@/app/api/_lib/withActivityLog';
 import {
   SETTLI_GROUPS_COLLECTION,
@@ -44,6 +46,13 @@ export const GET = withActivityLog(
       const access = await checkShareAccess(request, { id: groupDoc.id, data });
       if (!access.ok) {
         return NextResponse.json(passcodePromptBody(groupDoc.id, data));
+      }
+
+      // A signed-in visitor who opened a protected group by its share link
+      // got only the passcode prompt there, so the share-link visit steps
+      // (history + member link) run here once their passcode is accepted.
+      if (access.caller && hasPasscode && request.headers.has(SHARE_PASSCODE_HEADER)) {
+        await recordShareVisit(db, groupDoc.ref, data, access.caller);
       }
 
       const group: SettliGroup = {

@@ -50,24 +50,30 @@ export function useKaimonoList(listId: string | null): UseKaimonoListResult {
     }
     setLoading(true);
     setError(null);
+    // A response to a request sent before a passcode was verified is stale:
+    // the fetch started by that verification wins.
+    const generation = kaimonoService.listPasscodeGeneration(listId);
+    const stale = () => kaimonoService.listPasscodeGeneration(listId) !== generation;
     try {
       const data = await kaimonoService.getList(listId);
+      if (stale()) return;
       const passcodeData = data as ShoppingList | PasscodeRequiredList;
       if ('requiresPasscode' in passcodeData && passcodeData.requiresPasscode) {
         setRequiresPasscode(true);
         // Drop a passcode the server just rejected so we stop resending a
         // known-bad secret on every request.
-        kaimonoService.forgetListPasscode(listId);
+        kaimonoService.forgetListPasscode(listId, generation);
         setList({ id: passcodeData.id, name: passcodeData.name, hasPasscode: true } as ShoppingList);
       } else {
         setRequiresPasscode(false);
         setList(data);
       }
     } catch (err) {
+      if (stale()) return;
       setError(err instanceof Error ? err.message : 'Failed to fetch list');
       setList(null);
     } finally {
-      setLoading(false);
+      if (!stale()) setLoading(false);
     }
   }, [listId]);
 

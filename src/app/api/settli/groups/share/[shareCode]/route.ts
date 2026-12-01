@@ -1,17 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getFirestore, getServerTimestamp } from '@/lib/firebase-admin';
+import { getFirestore } from '@/lib/firebase-admin';
 import { getOptionalUser } from '@/lib/auth-utils';
 import { withActivityLog } from '@/app/api/_lib/withActivityLog';
-import {
-  SETTLI_GROUPS_COLLECTION,
-  SETTLI_USER_HISTORY_COLLECTION,
-} from '../../../../constants';
-import type { Member, SettliGroup } from '@/types/settli';
-import {
-  checkShareAccess,
-  isLinkedShareMember,
-  passcodePromptBody,
-} from '@/app/api/_lib/shareAccess';
+import { SETTLI_GROUPS_COLLECTION } from '../../../../constants';
+import type { SettliGroup } from '@/types/settli';
+import { checkShareAccess, passcodePromptBody } from '@/app/api/_lib/shareAccess';
+import { recordShareVisit } from '../../../_lib/shareVisit';
 
 interface RouteParams {
   params: Promise<{ shareCode: string }>;
@@ -61,46 +55,10 @@ export const GET = withActivityLog('next_api.settli.groups.share.shareCode.GET',
       updatedAt: data.updatedAt?.toDate?.()?.toISOString() || data.updatedAt,
     };
 
-    // If user is logged in and not already in history, add them
+    // Signed in with access: record the visit in "my groups" and link the
+    // visitor's member entry (rules in recordShareVisit).
     if (user) {
-      const existingHistory = await db
-        .collection(SETTLI_USER_HISTORY_COLLECTION)
-        .where('userId', '==', user.uid)
-        .where('groupId', '==', groupDoc.id)
-        .get();
-
-      if (existingHistory.empty) {
-        await db.collection(SETTLI_USER_HISTORY_COLLECTION).add({
-          userId: user.uid,
-          groupId: groupDoc.id,
-          groupName: data.name,
-          role: 'member',
-          totalPaid: 0,
-          totalOwed: 0,
-          currency: data.currency,
-          isSettled: data.isSettled || false,
-          createdAt: getServerTimestamp(),
-          updatedAt: getServerTimestamp(),
-        });
-
-      }
-
-      // Link the visitor to an unlinked member entry with the same email.
-      // Member emails are editable by anyone with access, so this only
-      // happens once access is already granted (above), when the token's
-      // email is verified, and when the visitor is not linked to any member
-      // yet — an edited email can't attach a stranger to the group.
-      const members: Member[] = data.members || [];
-      const matchingMember = user.email && user.emailVerified
-        ? members.find((m) => !!m && !m.userId && typeof m.email === 'string' && m.email === user.email)
-        : undefined;
-      if (matchingMember && !isLinkedShareMember(data, user)) {
-        matchingMember.userId = user.uid;
-        await groupDoc.ref.update({
-          members,
-          updatedAt: getServerTimestamp(),
-        });
-      }
+      await recordShareVisit(db, groupDoc.ref, data, user);
     }
 
     return NextResponse.json(group);

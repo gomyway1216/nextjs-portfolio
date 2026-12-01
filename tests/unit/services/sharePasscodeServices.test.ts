@@ -4,7 +4,7 @@ vi.mock('@/lib/firebaseConnect', () => ({ auth: { currentUser: null } }));
 
 import * as kaimonoService from '@/services/kaimonoService';
 import * as settliService from '@/services/settliService';
-import { SharePasscodeRequiredError, subscribeSharePasscode } from '@/services/sharePasscodeStore';
+import { getSharePasscode, SharePasscodeRequiredError, subscribeSharePasscode } from '@/services/sharePasscodeStore';
 
 const fetchMock = vi.fn();
 const json = (body: unknown, status = 200) =>
@@ -64,6 +64,42 @@ describe('share passcode on every kaimono/settli request', () => {
     await kaimonoService.getList('list-1');
     expect(sentPasscodes().at(-1)).toBeUndefined();
     unsubscribe();
+  });
+
+  it('ignores a refusal of a request sent before the passcode was verified', async () => {
+    const events: string[] = [];
+    const unsubscribe = subscribeSharePasscode((key, event) => events.push(`${key}:${event}`));
+    let release!: (r: Response) => void;
+    fetchMock.mockImplementationOnce(() => new Promise<Response>((resolve) => { release = resolve; }));
+    // Sent without a passcode (as on first load), answered only after the
+    // passcode has been verified.
+    const early = settliService.getPayments('group-1');
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    settliService.rememberGroupPasscode('group-1', 'secret');
+    release(json({ error: 'Passcode required', requiresPasscode: true, id: 'group-1', name: 'G', hasPasscode: true }, 401));
+    await expect(early).rejects.toBeInstanceOf(SharePasscodeRequiredError);
+
+    expect(events).toEqual(['settli:group-1:set']);
+    await settliService.getPayments('group-1');
+    expect(sentPasscodes().at(-1)).toBe('secret');
+
+    // A refusal of a request sent with the current passcode still asks again.
+    fetchMock.mockImplementationOnce(async () =>
+      json({ error: 'Passcode required', requiresPasscode: true, id: 'group-1', name: 'G', hasPasscode: true }, 401));
+    await expect(settliService.getPayments('group-1')).rejects.toBeInstanceOf(SharePasscodeRequiredError);
+    expect(events).toEqual(['settli:group-1:set', 'settli:group-1:required']);
+    await settliService.getPayments('group-1');
+    expect(sentPasscodes().at(-1)).toBeUndefined();
+    unsubscribe();
+  });
+
+  it('forgets a passcode for a stale prompt stub only if no newer one was verified', () => {
+    const before = settliService.groupPasscodeGeneration('group-1');
+    settliService.rememberGroupPasscode('group-1', 'secret');
+    settliService.forgetGroupPasscode('group-1', before);
+    expect(getSharePasscode(settliService.groupShareKey('group-1'))).toBe('secret');
+    settliService.forgetGroupPasscode('group-1', settliService.groupPasscodeGeneration('group-1'));
+    expect(getSharePasscode(settliService.groupShareKey('group-1'))).toBeUndefined();
   });
 
   it('keeps ordinary errors as plain errors', async () => {

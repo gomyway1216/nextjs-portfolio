@@ -1,6 +1,7 @@
 import { auth } from '@/lib/firebaseConnect';
 import {
   clearSharePasscode,
+  getSharePasscodeGeneration,
   setSharePasscode,
   sharePasscodeHeaders,
   throwForResponse,
@@ -34,8 +35,14 @@ export function rememberGroupPasscode(groupId: string, passcode: string) {
   setSharePasscode(groupShareKey(groupId), passcode);
 }
 
-export function forgetGroupPasscode(groupId: string) {
-  clearSharePasscode(groupShareKey(groupId));
+/** Forget it; with `generation`, only if no passcode was verified since then. */
+export function forgetGroupPasscode(groupId: string, generation?: number) {
+  clearSharePasscode(groupShareKey(groupId), generation);
+}
+
+/** Current credential generation of a group (see sharePasscodeStore). */
+export function groupPasscodeGeneration(groupId: string): number {
+  return getSharePasscodeGeneration(groupShareKey(groupId));
 }
 
 // Helper to get auth headers (returns empty object if not logged in)
@@ -53,6 +60,7 @@ async function apiCall<T>(
   shareKey?: string
 ): Promise<T> {
   const headers = await getAuthHeaders();
+  const generation = shareKey ? getSharePasscodeGeneration(shareKey) : undefined;
 
   const response = await fetch(url, {
     ...options,
@@ -67,7 +75,7 @@ async function apiCall<T>(
   const data = await response.json();
 
   if (!response.ok) {
-    throwForResponse(shareKey, response.status, data);
+    throwForResponse(shareKey, response.status, data, generation);
   }
 
   return data;

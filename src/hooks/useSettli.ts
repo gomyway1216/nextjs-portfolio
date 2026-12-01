@@ -51,9 +51,14 @@ export function useSettliGroup(groupId: string | null): UseSettliGroupResult {
 
     setLoading(true);
     setError(null);
+    // A response to a request sent before a passcode was verified is stale:
+    // the fetch started by that verification wins.
+    const generation = settliService.groupPasscodeGeneration(groupId);
+    const stale = () => settliService.groupPasscodeGeneration(groupId) !== generation;
 
     try {
       const data = await settliService.getGroup(groupId);
+      if (stale()) return;
 
       // Check if passcode verification is required
       const passcodeData = data as SettliGroup | PasscodeRequiredGroup;
@@ -61,7 +66,7 @@ export function useSettliGroup(groupId: string | null): UseSettliGroupResult {
         setRequiresPasscode(true);
         // Drop a passcode the server just rejected so we stop resending a
         // known-bad secret on every request.
-        settliService.forgetGroupPasscode(groupId);
+        settliService.forgetGroupPasscode(groupId, generation);
         setGroup({
           id: passcodeData.id,
           name: passcodeData.name,
@@ -72,10 +77,11 @@ export function useSettliGroup(groupId: string | null): UseSettliGroupResult {
         setGroup(data);
       }
     } catch (err) {
+      if (stale()) return;
       setError(err instanceof Error ? err.message : 'Failed to fetch group');
       setGroup(null);
     } finally {
-      setLoading(false);
+      if (!stale()) setLoading(false);
     }
   }, [groupId]);
 
@@ -210,15 +216,19 @@ export function useSettliPayments(groupId: string | null): UseSettliPaymentsResu
 
     setLoading(true);
     setError(null);
+    const generation = settliService.groupPasscodeGeneration(groupId);
+    const stale = () => settliService.groupPasscodeGeneration(groupId) !== generation;
 
     try {
       const data = await settliService.getPayments(groupId);
+      if (stale()) return;
       setPayments(data.payments);
     } catch (err) {
+      if (stale()) return;
       setError(err instanceof Error ? err.message : 'Failed to fetch payments');
       setPayments([]);
     } finally {
-      setLoading(false);
+      if (!stale()) setLoading(false);
     }
   }, [groupId]);
 
@@ -257,15 +267,19 @@ export function useSettliSettlements(
 
     setLoading(true);
     setError(null);
+    const generation = settliService.groupPasscodeGeneration(groupId);
+    const stale = () => settliService.groupPasscodeGeneration(groupId) !== generation;
 
     try {
       const data = await settliService.calculateSettlements(groupId);
+      if (stale()) return;
       setSettlements(data);
     } catch (err) {
+      if (stale()) return;
       setError(err instanceof Error ? err.message : 'Failed to calculate settlements');
       setSettlements(null);
     } finally {
-      setLoading(false);
+      if (!stale()) setLoading(false);
     }
   }, [groupId]);
 

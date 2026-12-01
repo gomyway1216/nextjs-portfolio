@@ -219,6 +219,44 @@ describe('settli: a protected group', () => {
     expect((db.get(GROUPS, 'group-1')!.members as Array<{ userId?: string }>)[2].userId).toBeUndefined();
   });
 
+  it('records history and links a signed-in visitor once the passcode is accepted on the group page', async () => {
+    const friend = 'Bearer friend';
+    mocks.users[friend] = { uid: 'friend-uid', email: 'friend@example.com', emailVerified: true };
+
+    // Share link without the passcode: prompt only, nothing recorded.
+    const visit = await call(byName('GET by share code'), { authorization: friend });
+    expect((await visit.json()).requiresPasscode).toBe(true);
+    expect(db.all(HISTORY)).toEqual([]);
+
+    // The group page then reads the group with the verified passcode.
+    const read = await call(byName('GET group'), { authorization: friend, 'x-share-passcode': PASSCODE });
+    const body = await read.json();
+    expect(body.members[1]).toMatchObject({ id: 'm2', userId: 'friend-uid' });
+    expect((db.get(GROUPS, 'group-1')!.members as Array<{ userId?: string }>)[1].userId).toBe('friend-uid');
+    expect(db.all(HISTORY).map((h) => h.data)).toEqual([
+      expect.objectContaining({ userId: 'friend-uid', groupId: 'group-1', role: 'member' }),
+    ]);
+
+    // Reading again does not add a second history row; now linked, the
+    // visitor needs no passcode.
+    await call(byName('GET group'), { authorization: friend, 'x-share-passcode': PASSCODE });
+    expect(db.all(HISTORY)).toHaveLength(1);
+    expect((await call(byName('GET payments'), { authorization: friend })).status).toBe(200);
+  });
+
+  it('records history but does not link on the group page for an unverified email', async () => {
+    await call(byName('GET group'), { authorization: UNVERIFIED, 'x-share-passcode': PASSCODE });
+    expect(db.all(HISTORY)).toHaveLength(1);
+    expect((db.get(GROUPS, 'group-1')!.members as Array<{ userId?: string }>)[1].userId).toBeUndefined();
+  });
+
+  it('records nothing on a group read with a wrong passcode', async () => {
+    mocks.users['Bearer friend'] = { uid: 'friend-uid', email: 'friend@example.com', emailVerified: true };
+    await call(byName('GET group'), { authorization: 'Bearer friend', 'x-share-passcode': 'guess' });
+    expect(db.all(HISTORY)).toEqual([]);
+    expect(db.get(GROUPS, 'group-1')!.members).toEqual(MEMBERS);
+  });
+
   it('lists a protected group from history without members for a non-member', async () => {
     db.seed(HISTORY, 'h1', { userId: 'stranger-uid', groupId: 'group-1', updatedAt: 1 });
     const { GET } = (await import('@/app/api/settli/groups/route')) as Record<string, Handler>;

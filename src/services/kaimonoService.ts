@@ -1,6 +1,7 @@
 import { auth } from '@/lib/firebaseConnect';
 import {
   clearSharePasscode,
+  getSharePasscodeGeneration,
   setSharePasscode,
   sharePasscodeHeaders,
   throwForResponse,
@@ -33,8 +34,14 @@ export function rememberListPasscode(listId: string, passcode: string) {
   setSharePasscode(listShareKey(listId), passcode);
 }
 
-export function forgetListPasscode(listId: string) {
-  clearSharePasscode(listShareKey(listId));
+/** Forget it; with `generation`, only if no passcode was verified since then. */
+export function forgetListPasscode(listId: string, generation?: number) {
+  clearSharePasscode(listShareKey(listId), generation);
+}
+
+/** Current credential generation of a list (see sharePasscodeStore). */
+export function listPasscodeGeneration(listId: string): number {
+  return getSharePasscodeGeneration(listShareKey(listId));
 }
 
 async function getAuthHeaders(): Promise<Record<string, string>> {
@@ -50,6 +57,7 @@ async function apiCall<T>(
   shareKey?: string
 ): Promise<T> {
   const headers = await getAuthHeaders();
+  const generation = shareKey ? getSharePasscodeGeneration(shareKey) : undefined;
   const response = await fetch(url, {
     ...options,
     headers: {
@@ -61,7 +69,7 @@ async function apiCall<T>(
   });
   const data = await response.json();
   if (!response.ok) {
-    throwForResponse(shareKey, response.status, data);
+    throwForResponse(shareKey, response.status, data, generation);
   }
   return data;
 }

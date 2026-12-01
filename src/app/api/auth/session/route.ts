@@ -13,6 +13,23 @@ const headers = { 'Cache-Control': 'private, no-store' };
 // account, or out of their own.
 const crossSite = () => NextResponse.json({ error: 'Forbidden' }, { status: 403, headers });
 
+// Firebase Admin error codes that mean the token itself is unusable. Anything
+// else (e.g. the key service being unreachable) is a server failure and stays 500.
+const CREDENTIAL_ERROR_CODES = new Set([
+  'auth/argument-error',
+  'auth/invalid-argument',
+  'auth/id-token-expired',
+  'auth/id-token-revoked',
+  'auth/invalid-id-token',
+  'auth/user-disabled',
+  'auth/user-not-found',
+]);
+
+function isCredentialError(error: unknown): boolean {
+  const code = typeof error === 'object' && error !== null ? (error as { code?: unknown }).code : undefined;
+  return typeof code === 'string' && CREDENTIAL_ERROR_CODES.has(code);
+}
+
 export const POST = withActivityLog('next_api.auth.session.POST', async (request: NextRequest) => {
   if (isCrossSiteRequest(request)) return crossSite();
   try {
@@ -36,6 +53,7 @@ export const POST = withActivityLog('next_api.auth.session.POST', async (request
     try {
       decodedToken = await auth.verifyIdToken(idToken, true);
     } catch (error) {
+      if (!isCredentialError(error)) throw error;
       console.warn('Session creation refused: ID token did not verify:', error);
       return NextResponse.json({ error: 'Invalid or expired token' }, { status: 401, headers });
     }

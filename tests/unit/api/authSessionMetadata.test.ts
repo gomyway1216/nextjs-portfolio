@@ -53,7 +53,8 @@ describe('verified session UI metadata', () => {
     expect(mocks.createCustomToken).not.toHaveBeenCalled();
   });
   it('does not create a session cookie for a revoked ID token', async () => {
-    mocks.verifyIdToken.mockRejectedValueOnce(new Error('revoked'));
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    mocks.verifyIdToken.mockRejectedValueOnce(Object.assign(new Error('revoked'), { code: 'auth/id-token-revoked' }));
     const response = await (sync as Route)(new NextRequest('https://example.com/api/auth/session', {
       method: 'POST', body: JSON.stringify({ idToken: 'revoked-id-token' }),
     }));
@@ -84,6 +85,19 @@ describe('verified session UI metadata', () => {
     }));
     expect(notText.status).toBe(400);
     expect(mocks.verifyIdToken).not.toHaveBeenCalled();
+  });
+  it.each([
+    ['the key service is unreachable', Object.assign(new Error('fetch failed'), { code: 'auth/internal-error' })],
+    ['an error without a Firebase code', new Error('socket hang up')],
+  ])('answers 500, not 401, when %s', async (_case, error) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    mocks.verifyIdToken.mockRejectedValueOnce(error);
+    const response = await (sync as Route)(new NextRequest('https://example.com/api/auth/session', {
+      method: 'POST', body: JSON.stringify({ idToken: 'test-id-token' }),
+    }));
+    expect(response.status).toBe(500);
+    expect(response.headers.get('set-cookie')).toBeNull();
+    expect(mocks.createSessionCookie).not.toHaveBeenCalled();
   });
   it('still answers 500 when the session cookie cannot be minted for a valid token', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});

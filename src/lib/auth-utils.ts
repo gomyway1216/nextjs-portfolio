@@ -226,6 +226,8 @@ export async function getOptionalUser(request: NextRequest): Promise<{
   uid: string;
   email?: string;
   emailVerified?: boolean;
+  /** True for a guest Firebase knows only as anonymous (the games sign every guest in anonymously). */
+  isAnonymous: boolean;
 } | null> {
   const token = getTokenFromRequest(request);
   if (!token) return null;
@@ -237,5 +239,6 @@ export async function getOptionalUser(request: NextRequest): Promise<{
     uid: decodedToken.uid,
     email: decodedToken.email,
     emailVerified: decodedToken.email_verified === true,
+    isAnonymous: decodedToken.firebase?.sign_in_provider === 'anonymous',
   };
 }

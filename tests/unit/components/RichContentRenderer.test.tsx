@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
-import RichContentRenderer from '@/components/common/RichContentRenderer';
+import RichContentRenderer, { isSafeRelativeUrl } from '@/components/common/RichContentRenderer';
 
 describe('RichContentRenderer responsive regions', () => {
   it('wraps Markdown tables in a keyboard-scrollable region', () => {
@@ -67,5 +67,42 @@ describe('RichContentRenderer image paragraphs', () => {
     const markup = render('![Bad](javascript:alert(1))');
     expect(markup).not.toContain('<figure');
     expect(markup).not.toContain('<img');
+  });
+});
+
+describe('RichContentRenderer link and image targets', () => {
+  const render = (content: string) => renderToStaticMarkup(<RichContentRenderer content={content} />);
+
+  it.each(['/blog/next-post', '/blog/next-post?ref=1#top', '/images/diagram.png', '/'])('treats %s as a same-site path', (path) => {
+    expect(isSafeRelativeUrl(path)).toBe(true);
+  });
+
+  it.each(['/\\evil.example', '//evil.example', '/.//evil.example', '/\t/evil.example', '\\\\evil.example', 'https://evil.example'])(
+    'never treats %j as a same-site path',
+    (path) => {
+      expect(isSafeRelativeUrl(path)).toBe(false);
+    },
+  );
+
+  it('keeps a same-site link in the current tab', () => {
+    const markup = render('[next post](/blog/next-post?ref=1#top)');
+    expect(markup).toContain('href="/blog/next-post?ref=1#top"');
+    expect(markup).not.toContain('target=');
+  });
+
+  it('opens an external link in a new tab', () => {
+    expect(render('[docs](https://example.com/docs)')).toContain('target="_blank"');
+  });
+
+  it.each(['//evil.example', '/.//evil.example'])('renders the link text but no link for %s', (href) => {
+    const markup = render(`[go](${href})`);
+    expect(markup).toContain('go');
+    expect(markup).not.toContain('<a ');
+  });
+
+  it('keeps a root-relative image and drops one that resolves to a protocol-relative path', () => {
+    expect(render('![Diagram](/images/diagram.png)')).toContain('src="/images/diagram.png"');
+    expect(render('![x](/.//evil.example/x.png)')).not.toContain('<img');
+    expect(render('![x](//evil.example/x.png)')).not.toContain('<img');
   });
 });

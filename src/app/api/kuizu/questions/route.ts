@@ -1,11 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getFirestore, getServerTimestamp } from '@/lib/firebase-admin';
-import { getOptionalUser } from '@/lib/auth-utils';
+import { ensureAccountUser } from '@/lib/auth-utils';
+import { readLimitedJson } from '@/app/api/_lib/limitedJson';
+import { clientIpFrom, isRateLimited } from '@/lib/rateLimit';
+import { validateQuestionInput } from '../_lib/validation';
 import { KUIZU_QUESTIONS_COLLECTION } from '../../constants';
 import type { QuestionTemplate, QuizCategory, QuizDifficulty, QuestionType } from '@/types/kuizu';
 import { v4 as uuidv4 } from 'uuid';
 
 import { withActivityLog } from '@/app/api/_lib/withActivityLog';
+
+const MAX_BODY_BYTES = 32 * 1024;
+const PER_IP = { limit: 30, windowMs: 10 * 60 * 1000 };
+
 // GET /api/kuizu/questions - Get questions by category/difficulty (optional auth)
 export const GET = withActivityLog('next_api.kuizu.questions.GET', async (request: NextRequest) => {
   try {
@@ -68,26 +75,23 @@ export const GET = withActivityLog('next_api.kuizu.questions.GET', async (reques
   }
 });
 
-// POST /api/kuizu/questions - Create custom question (auth required)
+// POST /api/kuizu/questions - Create custom question (signed-in account required;
+// an anonymous guest token is refused — no guest flow creates questions)
 export const POST = withActivityLog('next_api.kuizu.questions.POST', async (request: NextRequest) => {
   try {
-    const user = await getOptionalUser(request);
-
-    if (!user) {
-      return NextResponse.json(
-        { error: 'Authentication required to create questions' },
-        { status: 401 }
-      );
+    if (isRateLimited(`kuizu-questions:${clientIpFrom(request)}`, PER_IP)) {
+      return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
     }
 
-    const body = await request.json();
+    const { user, response } = await ensureAccountUser(request);
+    if (!user) return response!;
 
-    // Validate required fields
-    if (!body.questionText || !body.type || !body.category || !body.difficulty) {
-      return NextResponse.json(
-        { error: 'Missing required fields: questionText, type, category, difficulty' },
-        { status: 400 }
-      );
+    const parsed = await readLimitedJson(request, MAX_BODY_BYTES);
+    if (!parsed.ok) return parsed.response;
+
+    const validated = validateQuestionInput(parsed.value);
+    if (!validated.ok) {
+      return NextResponse.json({ error: validated.error }, { status: 400 });
     }
 
     const db = getFirestore();
@@ -95,18 +99,7 @@ export const POST = withActivityLog('next_api.kuizu.questions.POST', async (requ
     const questionId = uuidv4();
     const newQuestion = {
       id: questionId,
-      type: body.type,
-      category: body.category,
-      difficulty: body.difficulty,
-      questionText: body.questionText,
-      questionImageUrl: body.questionImageUrl || null,
-      options: body.options || [],
-      correctOptionId: body.correctOptionId,
-      correctText: body.correctText || null,
-      acceptableAnswers: body.acceptableAnswers || null,
-      explanation: body.explanation || null,
-      hint: body.hint || null,
-      tags: body.tags || [],
+      ...validated.value,
       createdBy: user.uid,
       isBuiltIn: false,
       usageCount: 0,

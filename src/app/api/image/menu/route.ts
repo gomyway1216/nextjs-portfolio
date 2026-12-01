@@ -1,13 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getStorage } from '@/lib/firebase-admin';
 import { ensureAdmin } from '@/lib/auth-utils';
+import { checkUploadedImage, isImageUploadRequestTooLarge } from '@/lib/imageUpload';
 
 import { withActivityLog } from '@/app/api/_lib/withActivityLog';
 /**
  * POST /api/image/menu
  * Upload a menu/post image to Firebase Storage
  * Required form data:
- * - file: File (the image file)
+ * - file: File (a JPEG, PNG, GIF, WebP or AVIF image, by its bytes)
  * Admin-only (ensureAdmin).
  */
 export const POST = withActivityLog('next_api.image.menu.POST', async (request: NextRequest) => {
@@ -17,8 +18,13 @@ export const POST = withActivityLog('next_api.image.menu.POST', async (request: 
       return response!;
     }
 
+    // Refuse an oversized body before parsing it; the file itself is measured again below.
+    if (isImageUploadRequestTooLarge(request)) {
+      return NextResponse.json({ error: 'Payload too large' }, { status: 413 });
+    }
+
     const formData = await request.formData();
-    const file = formData.get('file') as File;
+    const file = formData.get('file');
 
     if (!file) {
       return NextResponse.json(
@@ -27,18 +33,22 @@ export const POST = withActivityLog('next_api.image.menu.POST', async (request: 
       );
     }
 
+    const image = await checkUploadedImage(file);
+    if (!image.ok) {
+      return NextResponse.json({ error: image.error }, { status: image.status });
+    }
+
     const storage = getStorage();
     const bucket = storage.bucket();
 
     // Create a file path in the 'post' directory
-    const filePath = `post/${file.name}`;
-    const fileBuffer = Buffer.from(await file.arrayBuffer());
+    const filePath = `post/${image.fileName}`;
 
     // Upload the file
     const fileRef = bucket.file(filePath);
-    await fileRef.save(fileBuffer, {
+    await fileRef.save(image.bytes, {
       metadata: {
-        contentType: file.type,
+        contentType: image.contentType,
       },
     });
 

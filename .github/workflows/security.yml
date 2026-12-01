@@ -4,10 +4,15 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+  # Advisories are published without any commit here, so audit main weekly as well.
+  # 20:23 UTC Monday = 05:23 JST Tuesday.
+  schedule:
+    - cron: '23 20 * * 1'
 
-# Cancel superseded runs on the same ref so rapid pushes don't stack up.
+# Cancel superseded runs on the same ref so rapid pushes don't stack up. By event as well, so the
+# weekly run and a manual run on main do not cancel each other.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -42,3 +47,15 @@ jobs:
 
       - name: Run npm audit (fail on high or critical)
         run: npm audit --audit-level=high
+
+      # Not blocking yet: firebase-admin 14.1 pulls google-gax 5, whose unused rimraf 5 dependency
+      # holds glob 10 and minimatch 9. Their fixes are in glob 13 and minimatch 11, and the only
+      # route to them moves @google-cloud/firestore and @google-cloud/storage up a major version
+      # (firebase-admin 14.4+). Once production is free of moderate advisories, make this blocking.
+      - name: Warn on moderate advisories in production dependencies (non-blocking)
+        continue-on-error: true
+        run: |
+          if ! npm audit --omit=dev --audit-level=moderate; then
+            echo "::warning title=npm audit - production moderate advisories::Production dependencies have moderate advisories. See the step log."
+            exit 1
+          fi

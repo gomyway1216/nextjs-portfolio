@@ -1,3 +1,5 @@
+import { safeRedirectPath } from './safeRedirect';
+
 export const ALLOWED_PROFILE_IMAGE_HOSTS = new Set([
   'firebasestorage.googleapis.com',
   'storage.googleapis.com',
@@ -15,7 +17,13 @@ export function normalizeProfileImageUrl(input: unknown): string | undefined {
   const value = input.trim();
   if (!value) return '';
 
-  if (value.startsWith('/') && !value.startsWith('//')) {
+  if (value.startsWith('/') || value.startsWith('\\')) {
+    // A local path must stay on this site: `/\evil.example` and
+    // `/.//evil.example` pass a plain startsWith('/') check but load from
+    // another host or a protocol-relative path, bypassing the host list below.
+    if (safeRedirectPath(value, '') === '') {
+      throw new Error('Profile image URL must be a valid URL or local path');
+    }
     return value;
   }
 

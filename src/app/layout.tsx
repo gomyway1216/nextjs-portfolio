@@ -179,9 +179,6 @@ export default async function RootLayout({
 
   return (
     <html lang={initialLang} suppressHydrationWarning>
-      <head>
-        <link rel="preconnect" href="https://fonts.gstatic.com" />
-      </head>
       <body className={`${geistSans.variable} ${geistMono.variable}`} suppressHydrationWarning>
         {/* In <body>, not <head>: streaming re-parents <head> scripts and
             emitted this block twice, producing duplicate Person/Organization

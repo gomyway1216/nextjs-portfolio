@@ -8,7 +8,7 @@ describe('normalizeProfileImageUrl', () => {
   });
 
   it('keeps an https image on an allowed host', () => {
-    const url = 'https://firebasestorage.googleapis.com/v0/b/example-bucket/o/p.jpg?alt=media';
+    const url = 'https://firebasestorage.googleapis.com/v0/b/yudai-portfolio.appspot.com/o/p.jpg?alt=media';
     expect(normalizeProfileImageUrl(url)).toBe(url);
   });
 

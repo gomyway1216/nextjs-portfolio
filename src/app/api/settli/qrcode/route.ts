@@ -4,13 +4,14 @@ import { SETTLI_GROUPS_COLLECTION } from '../../constants';
 import QRCode from 'qrcode';
 
 import { withActivityLog } from '@/app/api/_lib/withActivityLog';
+import { checkShareAccess } from '@/app/api/_lib/shareAccess';
 // POST /api/settli/qrcode - Generate QR code for a group
 export const POST = withActivityLog('next_api.settli.qrcode.POST', async (request: NextRequest) => {
   try {
     const body = await request.json();
     const { groupId } = body;
 
-    if (!groupId) {
+    if (!groupId || typeof groupId !== 'string') {
       return NextResponse.json(
         { error: 'Group ID is required' },
         { status: 400 }
@@ -27,6 +28,9 @@ export const POST = withActivityLog('next_api.settli.qrcode.POST', async (reques
     }
 
     const groupData = groupDoc.data()!;
+    const access = await checkShareAccess(request, { id: groupDoc.id, data: groupData });
+    if (!access.ok) return access.response;
+
     const shareCode = groupData.shareCode;
 
     // Build the share URL

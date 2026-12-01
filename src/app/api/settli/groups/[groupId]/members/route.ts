@@ -6,6 +6,7 @@ import type { CreateMemberInput, Member } from '@/types/settli';
 import { v4 as uuidv4 } from 'uuid';
 
 import { withActivityLog } from '@/app/api/_lib/withActivityLog';
+import { checkShareAccess, isLinkedShareMember } from '@/app/api/_lib/shareAccess';
 interface RouteParams {
   params: Promise<{ groupId: string }>;
 }
@@ -34,6 +35,9 @@ export const POST = withActivityLog('next_api.settli.groups.groupId.members.POST
     }
 
     const groupData = groupDoc.data()!;
+    const access = await checkShareAccess(request, { id: groupDoc.id, data: groupData }, user);
+    if (!access.ok) return access.response;
+
     const members: Member[] = groupData.members || [];
 
     // Check if email already exists
@@ -60,8 +64,14 @@ export const POST = withActivityLog('next_api.settli.groups.groupId.members.POST
       newMember.email = body.email;
     }
 
-    // If logged in user is adding themselves
-    if (user && body.email === user.email) {
+    // A signed-in user adding themselves is linked to the new member, but
+    // only with a verified token email and if they aren't linked already.
+    const addingSelf = !!user
+      && !!user.email
+      && user.emailVerified === true
+      && body.email === user.email
+      && !isLinkedShareMember(groupData, user);
+    if (addingSelf && user) {
       newMember.userId = user.uid;
     }
 
@@ -73,7 +83,7 @@ export const POST = withActivityLog('next_api.settli.groups.groupId.members.POST
     });
 
     // If user added themselves and they're logged in, add to history
-    if (user && body.email === user.email) {
+    if (addingSelf && user) {
       const existingHistory = await db
         .collection(SETTLI_USER_HISTORY_COLLECTION)
         .where('userId', '==', user.uid)

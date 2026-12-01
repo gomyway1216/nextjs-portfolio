@@ -92,7 +92,7 @@ export const GET = withActivityLog('next_api.settli.groups.share.shareCode.GET',
       // yet — an edited email can't attach a stranger to the group.
       const members: Member[] = data.members || [];
       const matchingMember = user.email && user.emailVerified
-        ? members.find((m) => !m.userId && typeof m.email === 'string' && m.email === user.email)
+        ? members.find((m) => !!m && !m.userId && typeof m.email === 'string' && m.email === user.email)
         : undefined;
       if (matchingMember && !isLinkedShareMember(data, user)) {
         matchingMember.userId = user.uid;

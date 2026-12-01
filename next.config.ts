@@ -12,6 +12,82 @@ function readGitSha(): string {
   }
 }
 
+// Content-Security-Policy, sent in REPORT-ONLY mode: browsers report what this policy would block to
+// /api/csp-report and block nothing. Once the reports are quiet it can be switched to enforcing.
+// 'unsafe-inline' scripts stay because Next's inline bootstrap scripts carry no nonce (static pages can't have one).
+// Reports go through report-uri only: every current browser still honours it, while a browser that sees `report-to`
+// ignores report-uri and queues reports for the Reporting API, whose delivery could not be verified here.
+const CSP_REPORT_PATH = '/api/csp-report';
+
+// Vercel's preview toolbar (comments, feedback) on preview deployments only.
+const VERCEL_PREVIEW = process.env.VERCEL_ENV === 'preview';
+const vercelLive = (...sources: string[]) => (VERCEL_PREVIEW ? sources : []);
+
+const CSP_DIRECTIVES: Record<string, string[]> = {
+  'default-src': ["'self'"],
+  'script-src': [
+    "'self'",
+    "'unsafe-inline'",
+    // The shogi engine and the Tomoshibi (Godot) build compile WebAssembly.
+    "'wasm-unsafe-eval'",
+    // Firebase Auth loads gapi for its sign-in iframe.
+    'https://apis.google.com',
+    // reCAPTCHA for the phone second factor (sign-in, admin security page).
+    'https://www.google.com/recaptcha/',
+    'https://www.gstatic.com/recaptcha/',
+    // The Realtime Database's long-polling fallback loads scripts from the database host.
+    'https://*.firebaseio.com',
+    ...vercelLive('https://vercel.live'),
+  ],
+  'style-src': ["'self'", "'unsafe-inline'", ...vercelLive('https://vercel.live')],
+  // Images come from many hosts (hobby items, blog content, profile images, Starcat portraits); https: keeps it to TLS.
+  'img-src': ["'self'", 'data:', 'blob:', 'https:'],
+  // next/font self-hosts Geist, so no font host is needed.
+  'font-src': ["'self'", 'data:', ...vercelLive('https://vercel.live', 'https://assets.vercel.com')],
+  'connect-src': [
+    "'self'",
+    // Firebase Auth (identitytoolkit, securetoken), Firestore, Storage uploads, the shogi weights bucket.
+    'https://*.googleapis.com',
+    // Realtime Database (online rooms).
+    'https://*.firebaseio.com',
+    'wss://*.firebaseio.com',
+    // Cloud Functions called from the browser (v1 and v2 URLs).
+    'https://*.cloudfunctions.net',
+    'https://*.a.run.app',
+    ...vercelLive('https://vercel.live', 'wss://ws-us3.pusher.com'),
+  ],
+  'frame-src': [
+    "'self'",
+    // Video embeds in rich text (the providers src/lib/sanitizeHtml.ts lets through).
+    'https://www.youtube.com',
+    'https://youtube.com',
+    'https://www.youtube-nocookie.com',
+    'https://player.vimeo.com',
+    // Firebase Auth's sign-in helper iframe on the auth domain.
+    'https://*.firebaseapp.com',
+    'https://www.google.com/recaptcha/',
+    'https://recaptcha.google.com',
+    ...vercelLive('https://vercel.live'),
+  ],
+  'media-src': ["'self'", 'data:', 'blob:'],
+  'worker-src': ["'self'", 'blob:'],
+  'object-src': ["'none'"],
+  'base-uri': ["'self'"],
+  'form-action': ["'self'"],
+  'frame-ancestors': ["'none'"],
+  'report-uri': [CSP_REPORT_PATH],
+};
+
+function serializeCsp(directives: Record<string, string[]>): string {
+  return Object.entries(directives)
+    .map(([name, sources]) => [name, ...sources].join(' '))
+    .join('; ');
+}
+
+const CSP_REPORT_ONLY = serializeCsp(CSP_DIRECTIVES);
+// The Tomoshibi build is framed by its own page on this site (see the X-Frame-Options exception below).
+const CSP_REPORT_ONLY_SAME_ORIGIN_FRAMING = serializeCsp({ ...CSP_DIRECTIVES, 'frame-ancestors': ["'self'"] });
+
 const nextConfig: NextConfig = {
   // Build metadata exposed to the browser. Used by the client-side activity
   // log helper and the Cloud Function fetch wrapper to attach
@@ -60,19 +136,36 @@ const nextConfig: NextConfig = {
   // Image optimization configuration
   images: {
     qualities: [75, 95],
+    // Every remote image rendered through next/image must match one of these, and /_next/image refuses (400) any
+    // other URL. The Google Storage hosts serve every public bucket in the world, so they are pinned to this
+    // site's own buckets: otherwise the optimizer would fetch, resize and cache images from anyone's bucket on
+    // this site's bill. Bucket names come from the upload routes (bucket.name of the default bucket), the
+    // migration scripts' TARGET_BUCKET and the content the live site renders.
     remotePatterns: [
+      // Download-token URLs (src/app/api/profile/photo, Firebase console uploads, the home slider portrait).
       {
         protocol: 'https',
         hostname: 'firebasestorage.googleapis.com',
+        pathname: '/v0/b/yudai-portfolio.appspot.com/o/**',
       },
+      // The legacy blog/hobby bucket that imported hobby items were first stored in (scripts/helloalone-backup.json).
+      {
+        protocol: 'https',
+        hostname: 'firebasestorage.googleapis.com',
+        pathname: '/v0/b/yudai-blog.appspot.com/o/**',
+      },
+      // Public object URLs (src/app/api/image, blog and project images, migrated hobby images).
       {
         protocol: 'https',
         hostname: 'storage.googleapis.com',
+        pathname: '/yudai-portfolio.appspot.com/**',
       },
+      // Hobby item images and profile images may still point at these (src/lib/profileImage.ts allows them).
       {
         protocol: 'https',
         hostname: 'upload.wikimedia.org',
       },
+      // Hobby category covers and items (fish, trains) use picsum placeholders.
       {
         protocol: 'https',
         hostname: 'picsum.photos',
@@ -108,9 +201,7 @@ const nextConfig: NextConfig = {
     },
   },
 
-  // Baseline security response headers applied to every route.
-  // CSP is intentionally not set here — it requires per-page nonce wiring to
-  // not break Next/inline scripts and is best handled in middleware.
+  // Baseline security response headers applied to every route, plus the report-only CSP above.
   async headers() {
     return [
       {
@@ -185,6 +276,7 @@ const nextConfig: NextConfig = {
             key: 'Strict-Transport-Security',
             value: 'max-age=63072000; includeSubDomains; preload',
           },
+          { key: 'Content-Security-Policy-Report-Only', value: CSP_REPORT_ONLY },
         ],
       },
       {
@@ -200,6 +292,7 @@ const nextConfig: NextConfig = {
         headers: [
           { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
           { key: 'Content-Security-Policy', value: "frame-ancestors 'self'" },
+          { key: 'Content-Security-Policy-Report-Only', value: CSP_REPORT_ONLY_SAME_ORIGIN_FRAMING },
         ],
       },
       {

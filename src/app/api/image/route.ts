@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getStorage } from '@/lib/firebase-admin';
 import { ensureAdmin } from '@/lib/auth-utils';
-import { checkUploadedImage, isImageUploadType, isSafeImageEntityId } from '@/lib/imageUpload';
+import { checkUploadedImage, isImageUploadRequestTooLarge, isImageUploadType, isSafeImageEntityId } from '@/lib/imageUpload';
 
 import { withActivityLog } from '@/app/api/_lib/withActivityLog';
 /**
@@ -18,6 +18,11 @@ export const POST = withActivityLog('next_api.image.POST', async (request: NextR
     const { user, response } = await ensureAdmin(request);
     if (!user) {
       return response!;
+    }
+
+    // Refuse an oversized body before parsing it; the file itself is measured again below.
+    if (isImageUploadRequestTooLarge(request)) {
+      return NextResponse.json({ error: 'Payload too large' }, { status: 413 });
     }
 
     const formData = await request.formData();

@@ -250,6 +250,9 @@ export function validateQuestionInput(body: Record<string, unknown>): Validation
 
   const rawCorrect = body.correctOptionId ?? '';
   if (!isBoundedString(rawCorrect, MAX_SHORT_ID)) return fail('Invalid correctOptionId');
+  if (options.length > 0 && !options.some((option) => option.id === rawCorrect)) {
+    return fail('correctOptionId must match one of the options');
+  }
 
   const correctText = optionalText(body.correctText, MAX_CORRECT_TEXT);
   if (!correctText.ok) return fail('Invalid correctText');

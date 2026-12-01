@@ -141,6 +141,20 @@ describe('POST /api/image', () => {
     expect(fakes.saved).toEqual([]);
   });
 
+  it('refuses a body declared larger than any allowed image before parsing it', async () => {
+    const { POST } = await import('@/app/api/image/route');
+    const request = new NextRequest('https://site.example.test/api/image', {
+      method: 'POST',
+      headers: { authorization: 'Bearer fake-token-admin', 'content-length': String(50 * 1024 * 1024), 'content-type': 'multipart/form-data; boundary=x' },
+      body: 'not parsed',
+    });
+    const formData = vi.spyOn(request, 'formData');
+    const response = await POST(request, undefined as never);
+    expect(response!.status).toBe(413);
+    expect(formData).not.toHaveBeenCalled();
+    expect(fakes.saved).toEqual([]);
+  });
+
   it('stays admin-only', async () => {
     expect((await image({ file: file(PNG, 'a.png', 'image/png'), type: 'blog', id: 'p' }, 'fake-token-user')).status).toBe(403);
     expect(fakes.saved).toEqual([]);

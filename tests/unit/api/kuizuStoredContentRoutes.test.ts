@@ -209,6 +209,7 @@ describe('POST /api/kuizu/questions', () => {
     ['a huge question', { questionText: 'x'.repeat(1_001) }],
     ['too many options', { options: Array.from({ length: 11 }, (_, i) => ({ id: `o${i}`, text: 'x' })) }],
     ['an option without an id', { options: [{ text: 'A' }] }],
+    ['a correct answer that is none of the options', { correctOptionId: 'z' }],
     ['too many tags', { tags: Array.from({ length: 21 }, (_, i) => `t${i}`) }],
     ['a tag that is not text', { tags: [{ nested: true }] }],
   ])('refuses %s', async (_case, change) => {

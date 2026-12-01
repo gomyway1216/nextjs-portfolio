@@ -9,6 +9,14 @@
 export const IMAGE_UPLOAD_TYPES: ReadonlySet<string> = new Set(['blog', 'hobby', 'project']);
 
 export const MAX_IMAGE_UPLOAD_BYTES = 10 * 1024 * 1024;
+/** The largest multipart body worth parsing: one image plus the small form fields around it. */
+export const MAX_IMAGE_UPLOAD_REQUEST_BYTES = MAX_IMAGE_UPLOAD_BYTES + 64 * 1024;
+
+/** Whether the declared request size is already too large to hold an allowed image. */
+export function isImageUploadRequestTooLarge(request: { headers: Headers }): boolean {
+  const declared = Number(request.headers.get('content-length'));
+  return Number.isFinite(declared) && declared > MAX_IMAGE_UPLOAD_REQUEST_BYTES;
+}
 
 const ENTITY_ID = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/;
 

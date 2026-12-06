@@ -26,6 +26,7 @@ const legacyReport = JSON.stringify({
     'blocked-uri': 'https://evil.example/collect.js?user=alice',
     'violated-directive': 'script-src-elem',
     'effective-directive': 'script-src-elem',
+    'source-file': 'https://www.meetyudai.com/_next/static/chunks/app.js?v=secret',
     'original-policy': "default-src 'self'",
   },
 });
@@ -48,7 +49,7 @@ describe('POST /api/csp-report', () => {
     expect(response.status).toBe(204);
     expect(warn).toHaveBeenCalledTimes(1);
     const line = String(warn.mock.calls[0][0]);
-    expect(line).toBe('[csp-report] chrome script-src-elem blocked=https://evil.example/collect.js page=/games/shogi');
+    expect(line).toBe('[csp-report] chrome script-src-elem blocked=https://evil.example/collect.js page=/games/shogi src=https://www.meetyudai.com/_next/static/chunks/app.js');
     expect(line).not.toMatch(/secret|alice|token|Mozilla|room=/);
   });
 
@@ -67,9 +68,33 @@ describe('POST /api/csp-report', () => {
     expect(response.status).toBe(204);
     expect(warn).toHaveBeenCalledTimes(1);
     const line = String(warn.mock.calls[0][0]);
-    expect(line.match(/style-src-attr blocked=inline page=\/blog\/post-\d/g)).toHaveLength(5);
+    expect(line.match(/style-src-attr blocked=inline page=\/blog\/post-\d src=-/g)).toHaveLength(5);
     expect(line).toMatch(/\(\+2 more\)$/);
     expect(line).not.toContain('?q=1');
+  });
+
+  it('logs the source file of the Reporting API format, and src=- when a report has none', async () => {
+    const { POST } = await import('@/app/api/csp-report/route');
+    const reports = [
+      {
+        type: 'csp-violation',
+        body: {
+          documentURL: 'https://www.meetyudai.com/blog/a',
+          blockedURL: 'https://fonts.example/a.woff2',
+          effectiveDirective: 'font-src',
+          sourceFile: 'https://www.meetyudai.com/blog/a?x=1',
+        },
+      },
+      {
+        type: 'csp-violation',
+        body: { documentURL: 'https://www.meetyudai.com/blog/a', blockedURL: 'https://fonts.example/b.woff2', effectiveDirective: 'font-src' },
+      },
+    ];
+    expect((await POST(post(JSON.stringify(reports), { type: 'application/reports+json' }))).status).toBe(204);
+    expect(String(warn.mock.calls[0][0])).toBe(
+      '[csp-report] chrome font-src blocked=https://fonts.example/a.woff2 page=/blog/a src=https://www.meetyudai.com/blog/a'
+        + ' | font-src blocked=https://fonts.example/b.woff2 page=/blog/a src=-',
+    );
   });
 
   it('refuses an oversized body by its declared length, before reading it', async () => {

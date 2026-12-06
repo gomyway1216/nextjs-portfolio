@@ -80,7 +80,10 @@ function browserFamily(userAgent: string | null): string {
   return 'other';
 }
 
-type Violation = { blocked: string; directive: string; document: string };
+// `source` is the file the browser names as the origin of the violation (a script, or the page itself for inline
+// code and inline styles); `-` when the report has none, as Chrome sends for a font requested by a stylesheet file
+// or by a browser extension's injected CSS.
+type Violation = { blocked: string; directive: string; document: string; source: string };
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -94,6 +97,7 @@ function violationsFrom(payload: unknown): Violation[] {
       blocked: withoutQuery(report['blocked-uri']),
       directive: clean(report['effective-directive'] ?? report['violated-directive']),
       document: pathOnly(report['document-uri']),
+      source: withoutQuery(report['source-file']),
     }];
   }
   if (Array.isArray(payload)) {
@@ -105,6 +109,7 @@ function violationsFrom(payload: unknown): Violation[] {
           blocked: withoutQuery(body.blockedURL),
           directive: clean(body.effectiveDirective),
           document: pathOnly(body.documentURL ?? entry.url),
+          source: withoutQuery(body.sourceFile),
         };
       });
   }
@@ -137,7 +142,7 @@ export async function POST(request: NextRequest): Promise<Response> {
 
   const shown = violations
     .slice(0, MAX_LOGGED_PER_REQUEST)
-    .map(({ directive, blocked, document }) => `${directive} blocked=${blocked} page=${document}`);
+    .map(({ directive, blocked, document, source }) => `${directive} blocked=${blocked} page=${document} src=${source}`);
   const more = violations.length > MAX_LOGGED_PER_REQUEST ? ` (+${violations.length - MAX_LOGGED_PER_REQUEST} more)` : '';
   console.warn(`[csp-report] ${browserFamily(request.headers.get('user-agent'))} ${shown.join(' | ')}${more}`);
   return noContent();

@@ -70,7 +70,13 @@ const CSP_DIRECTIVES: Record<string, string[]> = {
     'https://recaptcha.google.com',
     ...vercelLive('https://vercel.live'),
   ],
-  'media-src': ["'self'", 'data:', 'blob:'],
+  'media-src': [
+    "'self'",
+    'data:',
+    'blob:',
+    // Study article narration (functions/src/audio/storageService.ts stores it in the default bucket).
+    'https://storage.googleapis.com/yudai-portfolio.appspot.com/',
+  ],
   'worker-src': ["'self'", 'blob:'],
   'object-src': ["'none'"],
   'base-uri': ["'self'"],

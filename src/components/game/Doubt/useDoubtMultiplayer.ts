@@ -77,7 +77,7 @@ function withOwnHand(raw: WireState | null | undefined, privateView: PrivateGame
     ...raw,
     handsJson: handsJsonFor(raw.handCountsJson, privateView, playerId),
     pileJson: JSON.stringify(hiddenCards('pile', raw.pileCount ?? 0)),
-    pendingClaimJson: JSON.stringify(claim ? { cardIds: [], ...claim } : null),
+    pendingClaimJson: JSON.stringify(claim ? { ...claim, cardIds: [] } : null),
   };
 }
 

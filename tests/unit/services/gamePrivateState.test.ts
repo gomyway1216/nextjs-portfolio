@@ -55,12 +55,39 @@ describe('subscribeToRoomWithPrivate', () => {
     deliver(MINE, { gameId: 'g1', seq: 0, handJson: '[1]' });
     expect(seen.at(-1)).toEqual({ gameId: 'g1', seq: 0, handJson: '[1]' });
 
-    // A view left from another game is not this game's.
-    deliver(MINE, { gameId: 'g0', seq: 9, handJson: '[9]' });
-    expect(seen.at(-1)).toBeNull();
+    // A view from another game is never this game's.
+    deliver(MINE, { gameId: 'g0', seq: 0, handJson: '[9]' });
+    expect(seen.at(-1)).toEqual({ gameId: 'g1', seq: 0, handJson: '[1]' });
 
     unsubscribe();
     expect(unsubscribed.sort()).toEqual([MINE, ROOM].sort());
+  });
+
+  it('pairs a move\'s private view with that move\'s room, whichever arrives first', () => {
+    const seen: Array<PrivateGameView | null> = [];
+    subscribeToRoomWithPrivate('K7Q2', 'p-me', (_room, view) => seen.push(view));
+    deliver(ROOM, { status: 'playing', gameState: { gameId: 'g1', seq: 4 } });
+    deliver(MINE, { gameId: 'g1', seq: 4, handJson: '[1,2,3]' });
+
+    // Private first (the backend's order): the new hand waits for its room.
+    deliver(MINE, { gameId: 'g1', seq: 5, handJson: '[1,2]' });
+    expect(seen.at(-1)?.seq).toBe(4);
+    deliver(ROOM, { status: 'playing', gameState: { gameId: 'g1', seq: 5 } });
+    expect(seen.at(-1)?.seq).toBe(5);
+
+    // Room first: the last hand stands in until its own arrives.
+    deliver(ROOM, { status: 'playing', gameState: { gameId: 'g1', seq: 6 } });
+    expect(seen.at(-1)?.seq).toBe(5);
+    deliver(MINE, { gameId: 'g1', seq: 6, handJson: '[1]' });
+    expect(seen.at(-1)).toEqual({ gameId: 'g1', seq: 6, handJson: '[1]' });
+  });
+
+  it('shows no view while the room is behind the only one there is', () => {
+    const seen: Array<PrivateGameView | null> = [];
+    subscribeToRoomWithPrivate('K7Q2', 'p-me', (_room, view) => seen.push(view));
+    deliver(ROOM, { status: 'playing', gameState: { gameId: 'g1', seq: 2 } });
+    deliver(MINE, { gameId: 'g1', seq: 3, handJson: '[1]' });
+    expect(seen.at(-1)).toBeNull();
   });
 
   it('reports the room gone', () => {

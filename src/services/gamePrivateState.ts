@@ -36,8 +36,15 @@ export function hiddenGameIdOf(gameState: unknown): string | null {
 /**
  * Follows the room and, while it holds a game in the newer format, this
  * player's private view of it. `onChange` gets the room (null once it is
- * gone) and the private view that belongs to the room's current game (null
- * until it has arrived, or for an older-format game).
+ * gone) and the private view that belongs to the room's current game and
+ * move (null until it has arrived, or for an older-format game).
+ *
+ * The backend writes a move's private views just before the room, each with
+ * the move's `seq`, and the two arrive separately. So the view handed on is
+ * the one with the room's `seq`: a newer one that comes first waits for its
+ * room, so a hand never shows with another move's turn or counts. If the room
+ * is ahead of every view so far, the latest older view stands in until its
+ * own arrives (the server refuses a card that is no longer in the hand).
  */
 export function subscribeToRoomWithPrivate<R extends { gameState?: unknown }>(
   roomId: string,
@@ -45,13 +52,24 @@ export function subscribeToRoomWithPrivate<R extends { gameState?: unknown }>(
   onChange: (room: R | null, privateView: PrivateGameView | null) => void,
 ): () => void {
   let room: R | null = null;
-  let view: PrivateGameView | null = null;
+  /** The latest few private views of the followed game, oldest first. */
+  let views: PrivateGameView[] = [];
   let followedGameId: string | null = null;
   let unsubscribePrivate: (() => void) | null = null;
 
   const emit = () => {
     const gameId = hiddenGameIdOf(room?.gameState);
-    onChange(room, gameId && view?.gameId === gameId ? view : null);
+    const seq = (room?.gameState as { seq?: unknown } | undefined)?.seq;
+    const ofGame = gameId ? views.filter((v) => v.gameId === gameId) : [];
+    let chosen: PrivateGameView | null = null;
+    if (typeof seq !== 'number') {
+      chosen = ofGame.at(-1) ?? null;
+    } else {
+      chosen = ofGame.find((v) => v.seq === seq)
+        ?? ofGame.filter((v) => v.seq < seq).sort((a, b) => a.seq - b.seq).at(-1)
+        ?? null;
+    }
+    onChange(room, chosen);
   };
 
   const unsubscribeRoom = subscribeToPath<R>(`gameRooms/${roomId}`, (data) => {
@@ -60,13 +78,13 @@ export function subscribeToRoomWithPrivate<R extends { gameState?: unknown }>(
     if (gameId !== followedGameId) {
       unsubscribePrivate?.();
       unsubscribePrivate = null;
-      view = null;
+      views = [];
       followedGameId = gameId;
       if (gameId) {
         unsubscribePrivate = subscribeToPath<PrivateGameView>(
           `gameRoomPrivate/${roomId}/${playerId}/${gameId}`,
           (next) => {
-            view = next;
+            if (next) views = [...views.filter((v) => v.seq !== next.seq || v.gameId !== next.gameId), next].slice(-4);
             emit();
           },
         );

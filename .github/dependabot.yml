@@ -13,6 +13,7 @@ updates:
     groups:
       npm-version-updates:
         applies-to: version-updates
+        update-types: ["minor", "patch"]
         patterns:
           - "*"
       npm-security-updates:
@@ -31,6 +32,7 @@ updates:
     groups:
       actions-version-updates:
         applies-to: version-updates
+        update-types: ["minor", "patch"]
         patterns:
           - "*"
       actions-security-updates:

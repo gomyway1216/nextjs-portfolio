@@ -147,7 +147,8 @@ export function BiggerNumberOnline({ onBackToMenu }: BiggerNumberOnlineProps) {
   const opponentWins = gameState.scores[opponentId] ?? 0;
 
   const myPickPending = pendingActions?.[myId]?.round === gameState.round
-    ? pendingActions[myId].card
+    // Undefined for a moment in a newer-format game, until this player's private view arrives.
+    ? pendingActions[myId].card ?? null
     : null;
   const opponentPicked = pendingActions?.[opponentId]?.round === gameState.round ? 1 : 0;
 

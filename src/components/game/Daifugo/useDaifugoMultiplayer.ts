@@ -13,7 +13,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { generatePlayerId, type MultiplayerContext } from '@/services/gameRoomService';
 import * as gameActionClient from '@/services/gameActionClient';
-import { subscribeToPath } from '@/lib/firebaseRealtimeDb';
+import {
+  handsJsonFor,
+  hiddenGameIdOf,
+  subscribeToRoomWithPrivate,
+  type PrivateGameView,
+} from '@/services/gamePrivateState';
 import type {
   DaifugoGameRoom,
   DaifugoNetworkState,
@@ -47,6 +52,9 @@ type WireState = {
   startedAt?: number;
   lastUpdate?: number;
   handsJson?: string;
+  /** Newer format: the game's id, and card counts in place of `handsJson`. */
+  gameId?: string;
+  handCountsJson?: string;
   pileJson?: string;
   passesJson?: string;
   finishedOrderJson?: string;
@@ -58,6 +66,16 @@ type WireState = {
 function safeParse<T>(s: string | undefined, fallback: T): T {
   if (typeof s !== 'string') return fallback;
   try { return JSON.parse(s) as T; } catch { return fallback; }
+}
+
+/**
+ * A newer-format state (hands kept out of the room, see gamePrivateState)
+ * in the older shape: this player's own hand from their private view, every
+ * other hand as stand-ins of the right size.
+ */
+function withOwnHand(raw: WireState | null | undefined, privateView: PrivateGameView | null, playerId: string) {
+  if (!raw || !hiddenGameIdOf(raw)) return raw;
+  return { ...raw, handsJson: handsJsonFor(raw.handCountsJson, privateView, playerId) };
 }
 
 function rehydrateGameState(raw: WireState | null | undefined): DaifugoNetworkState | null {
@@ -127,16 +145,17 @@ export function useDaifugoMultiplayer(): UseDaifugoMultiplayerReturn {
 
   useEffect(() => {
     if (!context.roomId) return;
-    const unsub = subscribeToPath<DaifugoGameRoom & { gameState?: WireState }>(
-      `gameRooms/${context.roomId}`,
-      (roomData) => {
+    const unsub = subscribeToRoomWithPrivate<DaifugoGameRoom & { gameState?: WireState }>(
+      context.roomId,
+      playerId,
+      (roomData, privateView) => {
         if (!roomData) {
           setContext((prev) => ({ ...prev, roomId: null, room: null, lobbyState: 'idle', error: 'Room was closed' }));
           setRoom(null);
           setGameState(null);
           return;
         }
-        const rehydrated = rehydrateGameState(roomData.gameState);
+        const rehydrated = rehydrateGameState(withOwnHand(roomData.gameState, privateView, playerId));
         const rehydratedRoom = (
           rehydrated ? { ...roomData, gameState: rehydrated } : roomData
         ) as unknown as DaifugoGameRoom;
@@ -153,7 +172,7 @@ export function useDaifugoMultiplayer(): UseDaifugoMultiplayerReturn {
       },
     );
     return unsub;
-  }, [context.roomId]);
+  }, [context.roomId, playerId]);
 
   const otherPlayer = useMemo(() => {
     if (!room) return null;

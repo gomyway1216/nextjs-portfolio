@@ -9,8 +9,8 @@ import type { Page, WebSocketRoute } from '@playwright/test';
  *   the test has told an action to fail (`reject`) with a message, as the backend does when it refuses one;
  * - the Realtime Database's WebSocket is answered here, speaking just enough of its protocol (the handshake, a reply
  *   to every request, and the room's data for a listen on it) for the page to receive the room, and this player's
- *   private view of the game (`gameRoomPrivate/<room>/<me>`: their own hand, for a game whose hands are kept out of
- *   the room) when the page listens for it;
+ *   private view of the game (`gameRoomPrivate/<room>/<me>/<gameId>`: their own hand, for a game whose hands are kept
+ *   out of the room) when the page listens for it;
  * - anonymous sign-in is refused at once (the page carries on without a token, as it does when sign-in fails).
  * Nothing in the app changes: it runs exactly as it does against the real services.
  */
@@ -33,7 +33,7 @@ export interface FakeRoomOptions {
   hostId?: string;
   /** The room's `gameState` exactly as the backend writes it (the strippable fields JSON-stringified). */
   gameState: Record<string, unknown>;
-  /** Each player's private view (`gameRoomPrivate/<room>/<id>`), keyed by player id, as the backend writes them. */
+  /** Each player's private view (`gameRoomPrivate/<room>/<id>/<gameId>`), keyed by player id, as the backend writes them. */
   privateViews?: Record<string, Record<string, unknown>>;
   status?: 'playing' | 'finished';
 }
@@ -77,7 +77,8 @@ export async function fakeGameRoom(page: Page, options: FakeRoomOptions): Promis
   /** Each open socket, with the paths the page listens to on it. */
   const sockets = new Map<WebSocketRoute, Set<string>>();
   const roomPath = `gameRooms/${options.roomId}`;
-  const privatePath = `gameRoomPrivate/${options.roomId}/${options.me.id}`;
+  /** This player's private view of the room's current game. */
+  const privatePath = () => `gameRoomPrivate/${options.roomId}/${options.me.id}/${String(gameState.gameId ?? '')}`;
 
   await page.addInitScript(([key, id]) => {
     try { window.localStorage.setItem(key, id); } catch { /* storage blocked: the page makes its own id */ }
@@ -126,7 +127,7 @@ export async function fakeGameRoom(page: Page, options: FakeRoomOptions): Promis
       const request = frame.d;
       if (frame.t !== 'd' || !request || typeof request.r !== 'number') return;
       const path = (request.b?.p ?? '').replace(/^\/+/, '');
-      if (request.a === 'q' && (path === roomPath || path === privatePath)) {
+      if (request.a === 'q' && (path === roomPath || path === privatePath())) {
         sockets.get(ws)?.add(path);
         push(ws, path);
       }
@@ -140,7 +141,7 @@ export async function fakeGameRoom(page: Page, options: FakeRoomOptions): Promis
       if (nextStatus) status = nextStatus;
       if (nextPrivateViews) privateViews = nextPrivateViews;
       for (const [ws, paths] of sockets) {
-        if (nextPrivateViews && paths.has(privatePath)) push(ws, privatePath);
+        if (nextPrivateViews && paths.has(privatePath())) push(ws, privatePath());
         if (paths.has(roomPath)) push(ws, roomPath);
       }
     },

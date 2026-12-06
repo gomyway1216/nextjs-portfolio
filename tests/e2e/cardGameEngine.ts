@@ -122,7 +122,7 @@ export function daifugoWire(state: DaifugoNetworkState): Record<string, unknown>
 export interface RoomWrite {
   /** The room's `gameState`. */
   gameState: Record<string, unknown>;
-  /** Each player's `gameRoomPrivate/<room>/<id>`, keyed by player id. */
+  /** Each player's `gameRoomPrivate/<room>/<id>/<gameId>`, keyed by player id. */
   privateViews: Record<string, Record<string, unknown>>;
 }
 

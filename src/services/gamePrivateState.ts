@@ -6,8 +6,8 @@
  * Bigger Number's unrevealed pick) are not in it. The room's `gameState`
  * carries a `gameId`, public counts instead of the cards (`handCountsJson`,
  * `pileCount`), and each player's own part is at
- * `gameRoomPrivate/$roomId/$playerId`, readable only by the signed-in user
- * that seat belongs to. A `gameState` without `gameId` is the older format
+ * `gameRoomPrivate/$roomId/$playerId/$gameId`, readable only by the signed-in
+ * user that seat belongs to. A `gameState` without `gameId` is the older format
  * with everything in the room; the hooks read it as before.
  *
  * Backend: Yudai-new-portfolio-backend-ts:functions/src/gameRoom/hiddenState.ts
@@ -64,7 +64,7 @@ export function subscribeToRoomWithPrivate<R extends { gameState?: unknown }>(
       followedGameId = gameId;
       if (gameId) {
         unsubscribePrivate = subscribeToPath<PrivateGameView>(
-          `gameRoomPrivate/${roomId}/${playerId}`,
+          `gameRoomPrivate/${roomId}/${playerId}/${gameId}`,
           (next) => {
             view = next;
             emit();

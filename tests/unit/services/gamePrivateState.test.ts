@@ -28,7 +28,7 @@ const deliver = (path: string, data: unknown) => {
 };
 
 const ROOM = 'gameRooms/K7Q2';
-const MINE = 'gameRoomPrivate/K7Q2/p-me';
+const MINE = 'gameRoomPrivate/K7Q2/p-me/g1';
 
 describe('subscribeToRoomWithPrivate', () => {
   beforeEach(() => {

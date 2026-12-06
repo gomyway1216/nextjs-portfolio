@@ -97,6 +97,17 @@ describe('POST /api/csp-report', () => {
     );
   });
 
+  it.each([
+    ['chrome-extension://abcdefghijklmnopabcdefghijklmnop/content/style.css?v=2#x', 'chrome-extension://abcdefghijklmnopabcdefghijklmnop/content/style.css'],
+    ['moz-extension://0d4c6a3e-1111-2222-3333-444455556666/inject.js?x=1', 'moz-extension://-/inject.js'],
+    ['data:text/css,secret', 'data'],
+  ])('logs an extension or opaque source file (%s) as %s', async (sourceFile, expected) => {
+    const { POST } = await import('@/app/api/csp-report/route');
+    const report = { type: 'csp-violation', body: { documentURL: 'https://www.meetyudai.com/', blockedURL: 'inline', effectiveDirective: 'style-src-elem', sourceFile } };
+    expect((await POST(post(JSON.stringify([report]), { type: 'application/reports+json' }))).status).toBe(204);
+    expect(String(warn.mock.calls[0][0])).toBe(`[csp-report] chrome style-src-elem blocked=inline page=/ src=${expected}`);
+  });
+
   it('refuses an oversized body by its declared length, before reading it', async () => {
     const { POST } = await import('@/app/api/csp-report/route');
     const request = post(legacyReport);

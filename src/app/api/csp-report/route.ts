@@ -62,6 +62,23 @@ function withoutQuery(value: unknown): string {
   }
 }
 
+// Extension ids are the same for every install of a Chrome or Safari extension, so they name the extension;
+// Firefox's moz-extension host is a random id per install, so only its path is kept.
+const EXTENSION_SCHEMES_WITH_HOST = new Set(['chrome-extension:', 'safari-web-extension:']);
+
+/** Like withoutQuery, but keeps which extension (and which of its files) a source is. */
+function sourceOf(value: unknown): string {
+  if (typeof value !== 'string') return '-';
+  try {
+    const url = new URL(value);
+    if (EXTENSION_SCHEMES_WITH_HOST.has(url.protocol)) return clean(`${url.protocol}//${url.host}${url.pathname}`);
+    if (url.protocol === 'moz-extension:') return clean(`moz-extension://-${url.pathname}`);
+  } catch {
+    // Not a URL: withoutQuery handles it.
+  }
+  return withoutQuery(value);
+}
+
 function pathOnly(value: unknown): string {
   if (typeof value !== 'string') return '-';
   try {
@@ -97,7 +114,7 @@ function violationsFrom(payload: unknown): Violation[] {
       blocked: withoutQuery(report['blocked-uri']),
       directive: clean(report['effective-directive'] ?? report['violated-directive']),
       document: pathOnly(report['document-uri']),
-      source: withoutQuery(report['source-file']),
+      source: sourceOf(report['source-file']),
     }];
   }
   if (Array.isArray(payload)) {
@@ -109,7 +126,7 @@ function violationsFrom(payload: unknown): Violation[] {
           blocked: withoutQuery(body.blockedURL),
           directive: clean(body.effectiveDirective),
           document: pathOnly(body.documentURL ?? entry.url),
-          source: withoutQuery(body.sourceFile),
+          source: sourceOf(body.sourceFile),
         };
       });
   }

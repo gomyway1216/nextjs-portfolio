@@ -58,6 +58,9 @@ describe('next.config Content-Security-Policy (report-only)', () => {
     expect(policy.get('frame-ancestors')).toEqual(["'none'"]);
     expect(policy.get('script-src')).toContain("'wasm-unsafe-eval'");
     expect(policy.get('script-src')).not.toContain("'unsafe-eval'");
+    // Study audio is served from the site's own storage bucket only.
+    expect(policy.get('media-src')).toContain('https://storage.googleapis.com/yudai-portfolio.appspot.com/');
+    expect(policy.get('media-src')).not.toContain('https://storage.googleapis.com');
     expect(policy.get('report-uri')).toEqual(['/api/csp-report']);
     // report-to would make Chromium ignore report-uri (see next.config.ts).
     expect(policy.has('report-to')).toBe(false);

@@ -62,6 +62,23 @@ function withoutQuery(value: unknown): string {
   }
 }
 
+// Extension ids are the same for every install of a Chrome or Safari extension, so they name the extension;
+// Firefox's moz-extension host is a random id per install, so only its path is kept.
+const EXTENSION_SCHEMES_WITH_HOST = new Set(['chrome-extension:', 'safari-web-extension:']);
+
+/** Like withoutQuery, but keeps which extension (and which of its files) a source is. */
+function sourceOf(value: unknown): string {
+  if (typeof value !== 'string') return '-';
+  try {
+    const url = new URL(value);
+    if (EXTENSION_SCHEMES_WITH_HOST.has(url.protocol)) return clean(`${url.protocol}//${url.host}${url.pathname}`);
+    if (url.protocol === 'moz-extension:') return clean(`moz-extension://-${url.pathname}`);
+  } catch {
+    // Not a URL: withoutQuery handles it.
+  }
+  return withoutQuery(value);
+}
+
 function pathOnly(value: unknown): string {
   if (typeof value !== 'string') return '-';
   try {
@@ -80,7 +97,10 @@ function browserFamily(userAgent: string | null): string {
   return 'other';
 }
 
-type Violation = { blocked: string; directive: string; document: string };
+// `source` is the file the browser names as the origin of the violation (a script, or the page itself for inline
+// code and inline styles); `-` when the report has none, as Chrome sends for a font requested by a stylesheet file
+// or by a browser extension's injected CSS.
+type Violation = { blocked: string; directive: string; document: string; source: string };
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -94,6 +114,7 @@ function violationsFrom(payload: unknown): Violation[] {
       blocked: withoutQuery(report['blocked-uri']),
       directive: clean(report['effective-directive'] ?? report['violated-directive']),
       document: pathOnly(report['document-uri']),
+      source: sourceOf(report['source-file']),
     }];
   }
   if (Array.isArray(payload)) {
@@ -105,6 +126,7 @@ function violationsFrom(payload: unknown): Violation[] {
           blocked: withoutQuery(body.blockedURL),
           directive: clean(body.effectiveDirective),
           document: pathOnly(body.documentURL ?? entry.url),
+          source: sourceOf(body.sourceFile),
         };
       });
   }
@@ -137,7 +159,7 @@ export async function POST(request: NextRequest): Promise<Response> {
 
   const shown = violations
     .slice(0, MAX_LOGGED_PER_REQUEST)
-    .map(({ directive, blocked, document }) => `${directive} blocked=${blocked} page=${document}`);
+    .map(({ directive, blocked, document, source }) => `${directive} blocked=${blocked} page=${document} src=${source}`);
   const more = violations.length > MAX_LOGGED_PER_REQUEST ? ` (+${violations.length - MAX_LOGGED_PER_REQUEST} more)` : '';
   console.warn(`[csp-report] ${browserFamily(request.headers.get('user-agent'))} ${shown.join(' | ')}${more}`);
   return noContent();

@@ -11,6 +11,8 @@ import {
   stepDaifugo,
   stepDoubt,
   stepShichinarabe,
+  withHiddenHands,
+  type RoomWrite,
 } from './cardGameEngine';
 import { ME, daifugoRoom, doubtRoom, enterOnlineMatch, joinOnlineMatch, shichinarabeRoom } from './cardGameRooms';
 import { fakeGameRoom, type FakeRoom, type FakeRoomOptions } from './fakeGameRoom';
@@ -49,9 +51,18 @@ const AKI = { id: 'p-aki', name: 'Aki' };
 const BEN = { id: 'p-ben', name: 'Benjamin' };
 const SEATS = [AKI, ME, BEN];
 const ORDER = SEATS.map((p) => p.id);
-const guestRoom = (gameType: string, playerIdKey: string, gameState: Record<string, unknown>): FakeRoomOptions => ({
-  gameType, roomId: 'K7Q2', me: ME, playerIdKey, players: SEATS, hostId: AKI.id, gameState, status: 'playing',
+const guestRoom = (gameType: string, playerIdKey: string, write: RoomWrite): FakeRoomOptions => ({
+  gameType, roomId: 'K7Q2', me: ME, playerIdKey, players: SEATS, hostId: AKI.id, status: 'playing', ...write,
 });
+
+/** Sends the room and the private views to the page, as the backend writes a move. */
+const send = (fake: FakeRoom, write: RoomWrite) => fake.update(write.gameState, undefined, write.privateViews);
+
+// As the backend writes these games now: hands (and Doubt's pile) out of the room, each player's in their private view.
+let seq = 0;
+const shichinarabeWrite = (state: Parameters<typeof shichinarabeWire>[0]) => withHiddenHands('shichinarabe', shichinarabeWire(state), ++seq);
+const doubtWrite = (state: Parameters<typeof doubtWire>[0]) => withHiddenHands('doubt', doubtWire(state), ++seq);
+const daifugoWrite = (state: Parameters<typeof daifugoWire>[0]) => withHiddenHands('daifugo', daifugoWire(state), ++seq);
 
 /** None of the engines' English log details or move errors reach the page. */
 const ENGINE_ENGLISH = /Game started|Game finished|Eliminated \(pass limit\)|Revealed on elimination|Player finished|Auto-accepted|doubter takes pile|claimant takes pile|Round finished|Not your turn|No claim to challenge/;
@@ -109,22 +120,26 @@ for (const language of ['ja', 'en'] as const) {
   });
 }
 
-test('Doubt online (ja): the hand wraps on a phone, and the log and results are in Japanese', async ({ page }) => {
-  const t = getDoubtStrings('ja');
-  const lobby = getDoubtLobbyStrings('ja');
-  await openMatch(page, 'doubt', doubtRoom(false, 'challenge'), 'ja', t.menuOnline, lobby);
+for (const format of ['hidden', 'older'] as const) {
+  test(`Doubt online (ja, ${format} format): the hand wraps on a phone, and the log and results are in Japanese`, async ({ page }) => {
+    const t = getDoubtStrings('ja');
+    const lobby = getDoubtLobbyStrings('ja');
+    await openMatch(page, 'doubt', doubtRoom(false, 'challenge', 'playing', format), 'ja', t.menuOnline, lobby);
 
-  const title = page.getByRole('heading', { name: lobby.matchTitle, exact: true });
-  await expect(title).toBeVisible();
-  await expectClearOfToolbar(title, 'the match title');
-  await expect(page.getByTestId('doubt-online-status')).toHaveText(t.yourTurn);
-  await expect(page.getByRole('button', { name: t.doubt, exact: true })).toBeEnabled();
-  // The log's first entry is the engine's "Game started", shown in the page's language.
-  await expect(page.getByText(t.logStart, { exact: true })).toBeVisible();
-  await expect(page.getByText('Game started')).toHaveCount(0);
-  expect(await page.getByTestId('doubt-online-hand').evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
-  expect(await sideways(page), 'the page scrolls sideways').toBeLessThanOrEqual(0);
-});
+    const title = page.getByRole('heading', { name: lobby.matchTitle, exact: true });
+    await expect(title).toBeVisible();
+    await expectClearOfToolbar(title, 'the match title');
+    await expect(page.getByTestId('doubt-online-status')).toHaveText(t.yourTurn);
+    await expect(page.getByRole('button', { name: t.doubt, exact: true })).toBeEnabled();
+    // The log's first entry is the engine's "Game started", shown in the page's language.
+    await expect(page.getByText(t.logStart, { exact: true })).toBeVisible();
+    await expect(page.getByText('Game started')).toHaveCount(0);
+    // This player's 14 cards (in the hidden format, from their private view).
+    await expect(page.getByTestId('doubt-online-hand').locator(':scope > *')).toHaveCount(14);
+    expect(await page.getByTestId('doubt-online-hand').evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+    expect(await sideways(page), 'the page scrolls sideways').toBeLessThanOrEqual(0);
+  });
+}
 
 test('Doubt online (ja): a finished room shows its results', async ({ page }) => {
   const t = getDoubtStrings('ja');
@@ -154,7 +169,7 @@ test('Shichinarabe online (ja), as the second player: turns arrive, a refused pa
   const t = getShichinarabeStrings('ja');
   const lobby = getShichinarabeLobbyStrings('ja');
   let state = startShichinarabe(ORDER);
-  const fake = await openGame(page, 'shichinarabe', guestRoom('shichinarabe', 'shichinarabePlayerId', shichinarabeWire(state)), 'ja');
+  const fake = await openGame(page, 'shichinarabe', guestRoom('shichinarabe', 'shichinarabePlayerId', shichinarabeWrite(state)), 'ja');
   await joinOnlineMatch(page, { online: t.menuOnline, ...lobby });
 
   const status = page.getByTestId('shichinarabe-online-status');
@@ -163,7 +178,7 @@ test('Shichinarabe online (ja), as the second player: turns arrive, a refused pa
   await expect(pass).toBeDisabled();
 
   state = stepShichinarabe(state);
-  fake.update(shichinarabeWire(state));
+  send(fake, shichinarabeWrite(state));
   await expect(status).toHaveText(`${lobby.playerCount(3)} · ${t.yourTurn}`);
   await expect(pass).toBeEnabled();
 
@@ -174,13 +189,13 @@ test('Shichinarabe online (ja), as the second player: turns arrive, a refused pa
   fake.reject('submitAction', null);
 
   state = stepShichinarabe(state, 'pass');
-  fake.update(shichinarabeWire(state));
+  send(fake, shichinarabeWrite(state));
   await expect(status).toHaveText(`${lobby.playerCount(3)} · ${t.waitingTurn('Benjamin')}`);
   await expect(page.getByText(t.logPassed(ME.name, 1, 3), { exact: true })).toBeVisible();
 
   // The engine leaves the turn on the winner; the room may stay 'playing'. Nobody's turn is shown any more.
   state = playToEnd(state, (s) => stepShichinarabe(s));
-  fake.update(shichinarabeWire(state));
+  send(fake, shichinarabeWrite(state));
   await expect(page.getByRole('heading', { name: t.results, exact: true })).toBeVisible();
   await expect(status).toHaveText(lobby.playerCount(3));
   await expect(page.getByText(t.finished, { exact: true }).first()).toBeVisible();
@@ -198,7 +213,7 @@ test.describe('on a desktop', () => {
     let state = startDoubt(ORDER);
     while (!(state.phase === 'challenge' && state.currentTurnPlayerId === ME.id)) state = stepDoubt(state);
     const claimant = SEATS.find((p) => p.id === state.pendingClaim!.playerId)!.name;
-    const fake = await openGame(page, 'doubt', guestRoom('doubt', 'doubtPlayerId', doubtWire(state)), 'en');
+    const fake = await openGame(page, 'doubt', guestRoom('doubt', 'doubtPlayerId', doubtWrite(state)), 'en');
     await joinOnlineMatch(page, { online: t.menuOnline, ...lobby });
 
     const status = page.getByTestId('doubt-online-status');
@@ -212,7 +227,7 @@ test.describe('on a desktop', () => {
     fake.reject('submitAction', null);
 
     state = stepDoubt(state, 'doubt');
-    fake.update(doubtWire(state));
+    send(fake, doubtWrite(state));
     const resolved = state.log[state.log.length - 1]!;
     const taker = SEATS.find((p) => p.id === resolved.pileTakerId)!.name;
     await expect(page.getByText(t.logDoubt(ME.name), { exact: true })).toBeVisible();
@@ -220,17 +235,45 @@ test.describe('on a desktop', () => {
     await expect(status).toHaveText(state.currentTurnPlayerId === ME.id ? t.yourTurn : t.turnOf(taker));
 
     state = playToEnd(state, (s) => stepDoubt(s));
-    fake.update(doubtWire(state));
+    send(fake, doubtWrite(state));
     await expect(page.getByRole('heading', { name: t.results, exact: true })).toBeVisible();
     await expect(status).toHaveText(t.finished);
     await expect(page.locator('body')).not.toContainText(ENGINE_ENGLISH);
   });
 });
 
+test.describe('in two browsers', () => {
+  test.use({ viewport: { width: 1280, height: 800 }, hasTouch: false, deviceScaleFactor: 1 });
+
+  test('Doubt online (en): each player\'s browser shows that player\'s own hand, and both follow a move', async ({ browser }) => {
+    const t = getDoubtStrings('en');
+    const lobby = getDoubtLobbyStrings('en');
+    let state = startDoubt(ORDER);
+    const write = doubtWrite(state);
+    const seats = [];
+    for (const me of [AKI, ME]) {
+      const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+      const page = await context.newPage();
+      const fake = await openGame(page, 'doubt', { ...guestRoom('doubt', 'doubtPlayerId', write), me }, 'en');
+      await joinOnlineMatch(page, { online: t.menuOnline, ...lobby });
+      seats.push({ me, page, fake, hand: page.getByTestId('doubt-online-hand').locator(':scope > *') });
+    }
+    // Dealt in seat order, so Aki holds 18 cards and this player 17: each browser shows its own.
+    for (const seat of seats) await expect(seat.hand).toHaveCount(state.hands[seat.me.id]!.length);
+    expect(seats.map((seat) => state.hands[seat.me.id]!.length)).toEqual([18, 17]);
+
+    state = stepDoubt(state);
+    const next = doubtWrite(state);
+    for (const seat of seats) send(seat.fake, next);
+    for (const seat of seats) await expect(seat.hand).toHaveCount(state.hands[seat.me.id]!.length);
+    for (const seat of seats) await seat.page.context().close();
+  });
+});
+
 test('Daifugo online (ja), as the second player: a finished round shows the results and no one\'s turn, in a room still marked playing', async ({ page }) => {
   const lobby = getDaifugoLobbyStrings('ja');
   let state = startDaifugo(ORDER);
-  const fake = await openGame(page, 'daifugo', guestRoom('daifugo', 'daifugoPlayerId', daifugoWire(state)), 'ja');
+  const fake = await openGame(page, 'daifugo', guestRoom('daifugo', 'daifugoPlayerId', daifugoWrite(state)), 'ja');
 
   // A wrong password first: the server's refusal is in Japanese.
   fake.reject('joinRoom', 'Incorrect password');
@@ -244,7 +287,7 @@ test('Daifugo online (ja), as the second player: a finished round shows the resu
   await expect(status).toHaveText(state.currentTurnPlayerId === ME.id ? 'ラウンド 1 · 3 人 · あなたのターン' : /のターン$/);
 
   state = playToEnd(state, (s) => stepDaifugo(s));
-  fake.update(daifugoWire(state));
+  send(fake, daifugoWrite(state));
   await expect(page.getByText(/^結果: /)).toBeVisible();
   await expect(page.getByText('ラウンド 1 · 3 人', { exact: true })).toBeVisible();
   await expect(page.locator('body')).not.toContainText(ENGINE_ENGLISH);

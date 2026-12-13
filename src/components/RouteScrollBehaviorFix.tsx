@@ -108,6 +108,10 @@ export function RouteScrollBehaviorFix() {
     };
   }, [disableSmoothScroll, restoreAfterNavigationSettles, restoreSmoothScroll, pathname]);
 
+  // Pending frames and timers are cancelled by the next navigation (disableSmoothScroll) or here, on unmount. Not in the
+  // layout effect's cleanup: a run that skips the scroll would otherwise leave smooth scrolling switched off.
+  useEffect(() => cancelRestore, [cancelRestore]);
+
   useLayoutEffect(() => {
     if (shownPathnameRef.current === pathname) return;
     shownPathnameRef.current = pathname;
@@ -126,9 +130,7 @@ export function RouteScrollBehaviorFix() {
     } else {
       restoreAfterNavigationSettles();
     }
-
-    return cancelRestore;
-  }, [pathname, disableSmoothScroll, scrollToRouteTop, restoreAfterNavigationSettles, cancelRestore]);
+  }, [pathname, disableSmoothScroll, scrollToRouteTop, restoreAfterNavigationSettles]);
 
   return null;
 }

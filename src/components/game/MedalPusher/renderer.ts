@@ -58,10 +58,11 @@ const SOFTWARE = /swiftshader|llvmpipe|softpipe|lavapipe|software|basic render/i
  * Whether `gl` is drawn by the CPU. A browser is meant to refuse such a
  * context when `failIfMajorPerformanceCaveat` is asked, and Chromium 149
  * did; Chromium 158 hands out its SwiftShader context all the same, and the
- * 3D scene, quick on any graphics card, runs there at a few frames a second. So the driver's name is read as well. Most browsers give
- * it as the renderer; Chromium and Safari give only a stand-in there and the
- * real one through an extension, which is asked for only then: Firefox warns
- * on the console when a page asks it for that extension.
+ * 3D scene, quick on any graphics card, runs there at a few frames a second.
+ * So the driver's name is read as well. Most browsers give it as the
+ * renderer; Chromium and Safari give only a stand-in there and the real one
+ * through an extension, which is asked for only then: Firefox warns on the
+ * console when a page asks it for that extension.
  */
 export function inSoftware(gl: WebGL2RenderingContext): boolean {
   let name: unknown = gl.getParameter(gl.RENDERER);

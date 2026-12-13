@@ -45,7 +45,7 @@ export interface UseMultiplayerReturn {
   updateMyState: (score: number, lives: number) => void;
   updateGameState: (gameState: MultiplayerGameState) => void;
   sendJoinerReport: (report: JoinerReport) => void;
-  endGame: (winnerId: string | null) => Promise<void>;
+  endGame: () => Promise<void>;
   resetMultiplayer: () => void;
 }
 
@@ -61,6 +61,9 @@ function roomMetaSignature(room: GameRoom): string {
     .sort((a, b) => a[0].localeCompare(b[0]));
   return JSON.stringify([room.status, room.winnerId ?? null, players]);
 }
+
+/** How many times the host asks the server to end a match before giving up. */
+const END_GAME_ATTEMPTS = 3;
 
 export function useMultiplayer(): UseMultiplayerReturn {
   // Generate persistent player ID
@@ -371,20 +374,30 @@ export function useMultiplayer(): UseMultiplayerReturn {
     setData(`gameRooms/${context.roomId}/gameState`, gameState).catch(() => {});
   }, [context.roomId, context.isHost]);
 
-  // End game
-  const endGame = useCallback(async (winnerId: string | null): Promise<void> => {
-    if (!context.roomId) return;
+  // End game (host only). Room status is room metadata, so it goes through
+  // the CF dispatcher; co-op has no winner, so `winnerId` is not sent.
+  const endGame = useCallback(async (): Promise<void> => {
+    if (!context.roomId || !context.isHost) return;
 
-    try {
-      // Direct RTDB write — same rationale as updateGameState; no CF
-      // equivalent for end-of-match in the unified dispatcher yet.
-      await setData(`gameRooms/${context.roomId}/status`, 'finished');
-      if (winnerId) await setData(`gameRooms/${context.roomId}/winnerId`, winnerId);
-      setContext(prev => ({ ...prev, lobbyState: 'finished' }));
-    } catch {
-      // Ignore errors
+    // A few attempts with backoff so a transient failure doesn't leave the
+    // room marked as playing; the joiner relies on the status to end.
+    const roomId = context.roomId;
+    let lastError = 'Failed to end game';
+    for (let attempt = 0; attempt < END_GAME_ATTEMPTS; attempt++) {
+      if (attempt > 0) await new Promise(resolve => setTimeout(resolve, 500 * 2 ** (attempt - 1)));
+      try {
+        const result = await gameActionClient.endSpaceInvadersGame({ roomId, playerId });
+        if (result.success) {
+          setContext(prev => ({ ...prev, lobbyState: 'finished' }));
+          return;
+        }
+        lastError = result.error || 'Failed to end game';
+      } catch {
+        lastError = 'Network error';
+      }
     }
-  }, [context.roomId]);
+    setContext(prev => ({ ...prev, error: lastError }));
+  }, [context.roomId, context.isHost, playerId]);
 
   // Reset multiplayer state
   const resetMultiplayer = useCallback((): void => {

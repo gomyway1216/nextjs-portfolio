@@ -1,4 +1,4 @@
-import { test, expect, request as apiRequest, type APIRequestContext } from '@playwright/test';
+import { test, expect, request as apiRequest, type APIRequestContext, type Route } from '@playwright/test';
 import type { RoomView } from '../../src/lib/ogiri/types';
 
 test.use({
@@ -7,6 +7,7 @@ test.use({
   // arrives, so Playwright retries the click and scrolls with `scrollIntoView`, which the site's smooth scrolling
   // animates. It then presses the guess while the page is still scrolling, and the release lands off the button.
   contextOptions: { reducedMotion: 'reduce' },
+  viewport: { width: 390, height: 844 },
 });
 
 const line = { v: 1, strokes: [{ c: '#201a32', w: 7, p: [40, 40, 300, 200] }] };
@@ -52,6 +53,14 @@ test('a phone draws its word, guesses the others from four choices, and the TV s
     await page.mouse.up();
     await page.getByRole('button', { name: 'この絵を送る', exact: true }).click();
     await page.getByRole('button', { name: 'これでOK！', exact: true }).click();
+    // Hold the phone's first download of someone else's picture: the answer choices must not move when it arrives.
+    const own = ((await (await page.request.get(path)).json()) as RoomView).drawingGame!.assignment!.savedDrawingId!;
+    const held: Route[] = [];
+    let holding = true;
+    await page.route('**/drawings/**', route => {
+      if (holding && !route.request().url().includes(own)) held.push(route);
+      else void route.continue();
+    });
     for (const player of players) {
       const view: RoomView = await (await player.get(path)).json();
       expect((await player.post(`${path}/drawing`, { data: { type: 'drawingSubmit', drawing: line, turn: view.turn } })).ok()).toBe(true);
@@ -68,6 +77,21 @@ test('a phone draws its word, guesses the others from four choices, and the TV s
       const quiz = view.drawingGame!.quiz!;
       if (quiz.mine) await expect(page.getByRole('heading', { name: 'あなたの絵です！ みんなの予想を待ってね。', exact: true })).toBeVisible();
       else {
+        if (holding) {
+          const loading = page.getByText('絵を読み込み中…', { exact: true });
+          await expect(loading).toBeVisible();
+          // Page coordinates, so a scroll between the two readings cannot hide or fake a shift.
+          const top = () => page.getByRole('group', { name: '答えの候補' }).evaluate(e => e.getBoundingClientRect().top + scrollY);
+          const [placeholder, before] = [(await loading.boundingBox())!, await top()];
+          holding = false;
+          await Promise.all(held.map(route => route.continue()));
+          const picture = page.getByRole('img', { name: `${quiz.name}の絵`, exact: true });
+          await expect(picture).toBeVisible();
+          const [shown, after] = [(await picture.boundingBox())!, await top()];
+          expect(Math.abs(shown.height - placeholder.height), 'the placeholder holds the picture\'s height').toBeLessThanOrEqual(1);
+          expect(Math.abs(shown.width - placeholder.width)).toBeLessThanOrEqual(1);
+          expect(Math.abs(after - before), 'the choices stay where they were').toBeLessThanOrEqual(1);
+        }
         await page.getByRole('button', { name: quiz.choices[0], exact: true }).click();
         await expect(page.getByText('あなたの予想', { exact: true })).toBeVisible();
       }
@@ -82,6 +106,7 @@ test('a phone draws its word, guesses the others from four choices, and the TV s
       expect((await host.post(path, { data: { type: 'next', turn: next.turn } })).ok()).toBe(true);
     }
     await expect(tv.getByRole('heading', { name: 'いま、こうなってます。', exact: true })).toBeVisible();
+    expect(holding, 'a picture from another player was held and measured').toBe(false);
   } finally {
     await tvContext.close();
     await Promise.all(contexts.map(context => context.dispose()));

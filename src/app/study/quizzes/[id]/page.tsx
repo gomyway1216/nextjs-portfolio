@@ -13,6 +13,7 @@ import {
   QuizAttempt,
 } from '@/types/study';
 import { ArrowLeft, ChevronLeft, ChevronRight, Check, Loader2, History, RotateCcw } from 'lucide-react';
+import { MatchingQuestionInput, MatchingReview } from '@/components/study/QuizMatching';
 
 // Simple markdown renderer for feedback text
 function renderMarkdown(text: string): React.ReactNode {
@@ -480,16 +481,20 @@ export default function StudyQuizPage() {
                     </span>
                   </div>
 
-                  {/* Your Answer */}
+                  {/* Your Answer (matching: one row per pair) */}
+                  {question.type === QuizQuestionType.MATCHING ? (
+                    <MatchingReview question={question} feedback={feedback} answer={answers[question.id]} />
+                  ) : (
                   <div style={{ fontSize: '14px', marginBottom: '8px' }}>
                     <span style={{ color: '#6b7280' }}>Your answer: </span>
                     <span style={{ color: feedback?.isCorrect ? '#166534' : '#991b1b', fontWeight: '500' }}>
                       {userAnswerText}
                     </span>
                   </div>
+                  )}
 
                   {/* Correct Answer - show for incorrect answers */}
-                  {!feedback?.isCorrect && correctAnswerText && (
+                  {question.type !== QuizQuestionType.MATCHING && !feedback?.isCorrect && correctAnswerText && (
                     <div style={{ fontSize: '14px', marginBottom: '8px' }}>
                       <span style={{ color: '#6b7280' }}>Correct answer: </span>
                       <span style={{ color: '#166534', fontWeight: '500' }}>{correctAnswerText}</span>
@@ -698,13 +703,17 @@ export default function StudyQuizPage() {
                       {feedback?.pointsEarned}/{question.points} pts
                     </span>
                   </div>
+                  {question.type === QuizQuestionType.MATCHING ? (
+                    <MatchingReview question={question} feedback={feedback} answer={pastAnswer?.answer} />
+                  ) : (
                   <div style={{ fontSize: '14px', marginBottom: '8px' }}>
                     <span style={{ color: '#6b7280' }}>Your answer: </span>
                     <span style={{ color: feedback?.isCorrect ? '#166534' : '#991b1b', fontWeight: '500' }}>
                       {getAnswerDisplayText(pastAnswer?.answer)}
                     </span>
                   </div>
-                  {!feedback?.isCorrect && getCorrectAnswerText() && (
+                  )}
+                  {question.type !== QuizQuestionType.MATCHING && !feedback?.isCorrect && getCorrectAnswerText() && (
                     <div style={{ fontSize: '14px', marginBottom: '8px' }}>
                       <span style={{ color: '#6b7280' }}>Correct answer: </span>
                       <span style={{ color: '#166534', fontWeight: '500' }}>{getCorrectAnswerText()}</span>
@@ -1342,46 +1351,7 @@ function QuestionInput({
       );
 
     case QuizQuestionType.MATCHING:
-      return (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          <p style={{ fontSize: '14px', color: '#6b7280', marginBottom: '4px' }}>
-            Match the items on the left with the correct items on the right.
-          </p>
-          {question.matchingPairs?.map((pair, pairIndex) => (
-            <div key={pair.id} style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-              <div style={{ flex: 1, padding: '12px', backgroundColor: '#f9fafb', borderRadius: '8px', color: '#374151', fontSize: '14px', border: '1px solid #e5e7eb' }}>
-                {pair.left}
-              </div>
-              <span style={{ color: '#9ca3af', fontSize: '18px' }}>→</span>
-              <select
-                value={((answer as string[]) || [])[pairIndex] || ''}
-                onChange={(e) => {
-                  const currentAnswers = (answer as string[]) || Array(question.matchingPairs?.length).fill('');
-                  const newAnswers = [...currentAnswers];
-                  newAnswers[pairIndex] = e.target.value;
-                  onChange(newAnswers);
-                }}
-                style={{
-                  flex: 1,
-                  padding: '12px',
-                  border: '1px solid #d1d5db',
-                  borderRadius: '8px',
-                  fontSize: '14px',
-                  backgroundColor: '#ffffff',
-                  cursor: 'pointer',
-                }}
-              >
-                <option value="">Select match...</option>
-                {question.matchingPairs?.map((p) => (
-                  <option key={p.id} value={p.right}>
-                    {p.right}
-                  </option>
-                ))}
-              </select>
-            </div>
-          ))}
-        </div>
-      );
+      return <MatchingQuestionInput question={question} answer={answer} onChange={onChange} />;
 
     case QuizQuestionType.ORDERING:
       const items = (answer as string[]) || question.orderItems || [];

@@ -52,7 +52,7 @@ export const sceneContext = (insist: boolean): WebGLContextAttributes => ({
 });
 
 /** The names a graphics driver goes by when there is no graphics card behind it and the CPU draws every pixel. */
-const SOFTWARE = /swiftshader|llvmpipe|softpipe|lavapipe|software|basic render/i;
+const SOFTWARE = /swiftshader|llvmpipe|softpipe|lavapipe|software|basic render|\bwarp\b/i;
 
 /**
  * Whether `gl` is drawn by the CPU. A browser is meant to refuse such a

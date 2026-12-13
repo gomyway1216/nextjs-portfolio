@@ -2783,7 +2783,7 @@ describe('the choice of renderer', () => {
     expect(chromium.fake.calls.drawElementsInstanced).toBeUndefined();
     chromium.renderer.dispose();
     // Firefox gives the real name as the renderer, and is not asked for the extension, which it warns about.
-    for (const name of ['llvmpipe (LLVM 15.0.7, 256 bits)', 'Mesa softpipe', 'Microsoft Basic Render Driver', 'Software Adapter']) {
+    for (const name of ['llvmpipe (LLVM 15.0.7, 256 bits)', 'Mesa softpipe', 'Microsoft Basic Render Driver', 'Microsoft WARP', 'Software Adapter']) {
       const firefox = setUp('', true, { renderer: name, unmasked: name });
       expect(firefox.renderer.kind, name).toBe('2d');
       expect(firefox.fake.state.extensions).not.toContain('WEBGL_debug_renderer_info');

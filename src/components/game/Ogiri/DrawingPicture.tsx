@@ -42,8 +42,11 @@ function DrawingAsset({ code, id, label }: { code: string; id: string; label?: s
       .catch(() => { if (active) retry = setTimeout(() => setAttempt(attempt + 1), Math.min(15000, 1000 * 2 ** attempt)); });
     return () => { active = false; clearTimeout(retry); };
   }, [code, id, attempt]);
+  // The placeholder takes the picture's own box (4:3, and each screen's height limit), so nothing below it moves when
+  // the picture arrives: on a phone the answer choices sit under the quiz picture, and a shift there turns a tap into
+  // a different guess.
   return data ? <DrawingPicture data={data} label={label} />
-    : <p className={styles.picturePlaceholder}>絵を読み込み中…</p>;
+    : <div className={`${styles.picture} ${styles.picturePlaceholder}`}>絵を読み込み中…</div>;
 }
 export function DrawingImage(props: { code: string; id: string; label?: string }) {
   return <DrawingAsset key={`${props.code}/${props.id}`} {...props} />;

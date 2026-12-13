@@ -69,13 +69,16 @@ for (const count of [3, 4, 10, 12])
       await Promise.all(
         pages.slice(1).map(async (page, i) => {
           await page.goto(`/games/ogiri/${code}`, { waitUntil: 'domcontentloaded' });
-          await page
-            .getByRole('textbox', { name: 'ニックネーム' })
-            .fill(
-              count === 12
-                ? `長い日本語の名前です長い日本${String(i).padStart(2, '0')}`
-                : `参加者${i + 1}🐱`,
-            );
+          const name = count === 12 ? `長い日本語の名前です長い日本${String(i).padStart(2, '0')}` : `参加者${i + 1}🐱`;
+          const nickname = page.getByRole('textbox', { name: 'ニックネーム' });
+          await nickname.fill(name);
+          // `fill` focuses the field, then has the browser insert the text as a separate step. Once, under the
+          // 12-page load in WebKit, that text never reached the field: it stayed focused and empty, the page's own
+          // state never saw a change, and the form was not rebuilt (join-form.spec.ts covers the form across room
+          // reads). The empty required field then blocked "join" without a request, reported 15 s later as a form
+          // that never went away. Check the value here so such a run fails at the step that went wrong.
+          await expect(nickname).toHaveValue(name);
+          await expect(page.getByText(`${[...name.normalize('NFKC')].length} / 16文字`, { exact: true })).toBeVisible();
           await page
             .getByRole('button', {
               name: `キャラクター ${CHARACTERS[(i + 1) % CHARACTERS.length].name}`,
@@ -83,7 +86,7 @@ for (const count of [3, 4, 10, 12])
             })
             .click();
           await page.getByRole('button', { name: 'ルームに参加 →', exact: true }).click();
-          await expect(page.getByRole('textbox', { name: 'ニックネーム' })).toHaveCount(0);
+          await expect(nickname).toHaveCount(0);
         }),
       );
       const tvContext = await browser.newContext({

@@ -1,7 +1,13 @@
 import { test, expect, request as apiRequest, type APIRequestContext } from '@playwright/test';
 import type { RoomView } from '../../src/lib/ogiri/types';
 
-test.use({ extraHTTPHeaders: process.env.OGIRI_TEST_URL ? {} : { 'x-real-ip': '198.51.100.246' } });
+test.use({
+  extraHTTPHeaders: process.env.OGIRI_TEST_URL ? {} : { 'x-real-ip': '198.51.100.246' },
+  // Like the other game-flow tests: stationary controls on the phone. With motion, the choices slide in as the picture
+  // arrives, so Playwright retries the click and scrolls with `scrollIntoView`, which the site's smooth scrolling
+  // animates. It then presses the guess while the page is still scrolling, and the release lands off the button.
+  contextOptions: { reducedMotion: 'reduce' },
+});
 
 const line = { v: 1, strokes: [{ c: '#201a32', w: 7, p: [40, 40, 300, 200] }] };
 
@@ -33,7 +39,10 @@ test('a phone draws its word, guesses the others from four choices, and the TV s
     const word = mine.drawingGame!.assignment!.prompt!;
     await expect(page.getByRole('heading', { name: `お題「${word}」`, exact: true })).toBeVisible();
     await expect(tv.getByRole('heading', { name: 'みんな、こっそりお題を描いています。', exact: true })).toBeVisible();
-    await expect(tv.getByText(word)).toHaveCount(0);
+    // The word must not be on the TV. Matched whole: a substring check fails on a word such as 「き」, which the TV's own
+    // "おえかきクイズ" contains.
+    await expect(tv.getByText(word, { exact: true })).toHaveCount(0);
+    await expect(tv.getByText(`「${word}」`)).toHaveCount(0);
     const canvas = page.getByLabel('絵を描くキャンバス', { exact: true });
     await canvas.scrollIntoViewIfNeeded();
     const box = (await canvas.boundingBox())!;

@@ -371,20 +371,18 @@ export function useMultiplayer(): UseMultiplayerReturn {
     setData(`gameRooms/${context.roomId}/gameState`, gameState).catch(() => {});
   }, [context.roomId, context.isHost]);
 
-  // End game
-  const endGame = useCallback(async (winnerId: string | null): Promise<void> => {
-    if (!context.roomId) return;
+  // End game (host only). Room status is room metadata, so it goes through
+  // the CF dispatcher; co-op has no winner, so `winnerId` is not sent.
+  const endGame = useCallback(async (): Promise<void> => {
+    if (!context.roomId || !context.isHost) return;
 
     try {
-      // Direct RTDB write — same rationale as updateGameState; no CF
-      // equivalent for end-of-match in the unified dispatcher yet.
-      await setData(`gameRooms/${context.roomId}/status`, 'finished');
-      if (winnerId) await setData(`gameRooms/${context.roomId}/winnerId`, winnerId);
-      setContext(prev => ({ ...prev, lobbyState: 'finished' }));
+      const result = await gameActionClient.endSpaceInvadersGame({ roomId: context.roomId, playerId });
+      if (result.success) setContext(prev => ({ ...prev, lobbyState: 'finished' }));
     } catch {
       // Ignore errors
     }
-  }, [context.roomId]);
+  }, [context.roomId, context.isHost, playerId]);
 
   // Reset multiplayer state
   const resetMultiplayer = useCallback((): void => {

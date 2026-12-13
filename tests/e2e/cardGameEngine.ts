@@ -117,6 +117,45 @@ export function daifugoWire(state: DaifugoNetworkState): Record<string, unknown>
   };
 }
 
+// ---------- what the backend writes ----------
+
+export interface RoomWrite {
+  /** The room's `gameState`. */
+  gameState: Record<string, unknown>;
+  /** Each player's `gameRoomPrivate/<room>/<id>/<gameId>`, keyed by player id. */
+  privateViews: Record<string, Record<string, unknown>>;
+}
+
+export type HiddenHandGame = 'daifugo' | 'doubt' | 'shichinarabe';
+
+/**
+ * A game state as the backend writes it for a game whose hands are kept out of the room (its `HIDDEN_*` projections
+ * in functions/src/gameRoom/games): the room gets a `gameId`, each player's card count instead of the hands and, in
+ * Doubt, the pile's size instead of the pile and the pending claim without its card ids; every player's own hand goes
+ * to their private view. `wire` is the older format, with everything in the room (the `…Wire` functions above).
+ */
+export function withHiddenHands(gameType: HiddenHandGame, wire: Record<string, unknown>, seq = 0): RoomWrite {
+  const gameId = 'g-test';
+  const { handsJson, pileJson, pendingClaimJson, ...rest } = wire as Record<string, unknown> & {
+    handsJson: string; pileJson?: string; pendingClaimJson?: string;
+  };
+  const hands = JSON.parse(handsJson) as Record<string, unknown[]>;
+  const counts = Object.fromEntries(Object.entries(hands).map(([id, hand]) => [id, hand.length]));
+  const gameState: Record<string, unknown> = { ...rest, handCountsJson: JSON.stringify(counts), gameId, seq };
+  if (gameType === 'doubt') {
+    const claim = JSON.parse(pendingClaimJson ?? 'null') as ({ cardIds?: string[] } & Record<string, unknown>) | null;
+    if (claim) delete claim.cardIds;
+    gameState.pileCount = (JSON.parse(pileJson ?? '[]') as unknown[]).length;
+    gameState.pendingClaimJson = JSON.stringify(claim);
+  } else if (pileJson !== undefined) {
+    gameState.pileJson = pileJson; // Daifugo's pile is face up
+  }
+  const privateViews = Object.fromEntries(
+    Object.entries(hands).map(([id, hand]) => [id, { gameId, seq, handJson: JSON.stringify(hand) }]),
+  );
+  return { gameState, privateViews };
+}
+
 /** Steps until the game is over (with a cap, so a bug in a step can't spin forever). */
 export function playToEnd<S extends { finished: boolean }>(state: S, step: (s: S) => S, cap = 5000): S {
   let current = state;

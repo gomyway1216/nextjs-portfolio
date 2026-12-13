@@ -147,7 +147,8 @@ export function BiggerNumberOnline({ onBackToMenu }: BiggerNumberOnlineProps) {
   const opponentWins = gameState.scores[opponentId] ?? 0;
 
   const myPickPending = pendingActions?.[myId]?.round === gameState.round
-    ? pendingActions[myId].card
+    // Undefined for a moment in a newer-format game, until this player's private view arrives.
+    ? pendingActions?.[myId]?.card ?? null
     : null;
   const opponentPicked = pendingActions?.[opponentId]?.round === gameState.round ? 1 : 0;
 
@@ -179,7 +180,8 @@ export function BiggerNumberOnline({ onBackToMenu }: BiggerNumberOnlineProps) {
     } else {
       lastResultText = ja ? `${tag} — 引き分け` : `${tag} — Tie`;
     }
-  } else if (myPickPending != null) {
+  } else if (pendingActions?.[myId]?.round === gameState.round) {
+    // Picked this round (its card may still be on its way from the private view).
     phase = 'waiting-opponent';
   } else {
     phase = 'picking';

@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 
+import { withHiddenHands, type HiddenHandGame } from './cardGameEngine';
 import type { FakePlayer, FakeRoomOptions } from './fakeGameRoom';
 
 /**
@@ -8,6 +9,10 @@ import type { FakePlayer, FakeRoomOptions } from './fakeGameRoom';
  * backend's handlers were ported from): its English log details, and a finished game as the engine leaves it — every
  * player placed in the finishing order and the turn on the winner. Whether the backend then also marks the room
  * `finished` is not known here, so each finished room can be had either way (`roomStatus`).
+ *
+ * By default a room is in the format the backend writes now, with the hands kept out of the room and this player's own
+ * hand in their private view (see withHiddenHands); `'older'` gives the format of a match started before that, with
+ * every hand in the room, which the pages still read.
  */
 
 export const ME: FakePlayer = { id: 'p-me', name: 'Yudai' };
@@ -31,9 +36,14 @@ function filler(n: number, prefix: string) {
 }
 
 export type RoomStatus = 'playing' | 'finished';
+export type RoomFormat = 'hidden' | 'older';
 
-function room(gameType: string, playerIdKey: string, gameState: Record<string, unknown>, status: RoomStatus = 'playing'): FakeRoomOptions {
-  return { gameType, roomId: 'K7Q2', me: ME, playerIdKey, players: PLAYERS, gameState, status };
+function room(
+  gameType: HiddenHandGame, playerIdKey: string, gameState: Record<string, unknown>, status: RoomStatus, format: RoomFormat,
+): FakeRoomOptions {
+  const base = { gameType, roomId: 'K7Q2', me: ME, playerIdKey, players: PLAYERS, status };
+  if (format === 'older') return { ...base, gameState };
+  return { ...base, ...withHiddenHands(gameType, gameState) };
 }
 
 // ---------- Shichinarabe ----------
@@ -82,8 +92,9 @@ function shichinarabeState(finished: boolean) {
   };
 }
 
-export const shichinarabeRoom = (finished = false, roomStatus: RoomStatus = finished ? 'finished' : 'playing') =>
-  room('shichinarabe', 'shichinarabePlayerId', shichinarabeState(finished), roomStatus);
+export const shichinarabeRoom = (
+  finished = false, roomStatus: RoomStatus = finished ? 'finished' : 'playing', format: RoomFormat = 'hidden',
+) => room('shichinarabe', 'shichinarabePlayerId', shichinarabeState(finished), roomStatus, format);
 
 // ---------- Daifugo ----------
 
@@ -134,8 +145,9 @@ function daifugoState(finished: boolean) {
   };
 }
 
-export const daifugoRoom = (finished = false, roomStatus: RoomStatus = finished ? 'finished' : 'playing') =>
-  room('daifugo', 'daifugoPlayerId', daifugoState(finished), roomStatus);
+export const daifugoRoom = (
+  finished = false, roomStatus: RoomStatus = finished ? 'finished' : 'playing', format: RoomFormat = 'hidden',
+) => room('daifugo', 'daifugoPlayerId', daifugoState(finished), roomStatus, format);
 
 // ---------- Doubt ----------
 
@@ -183,8 +195,12 @@ function doubtState(finished: boolean, phase: 'play' | 'challenge' = 'play') {
   };
 }
 
-export const doubtRoom = (finished = false, phase: 'play' | 'challenge' = 'play', roomStatus: RoomStatus = finished ? 'finished' : 'playing') =>
-  room('doubt', 'doubtPlayerId', doubtState(finished, phase), roomStatus);
+export const doubtRoom = (
+  finished = false,
+  phase: 'play' | 'challenge' = 'play',
+  roomStatus: RoomStatus = finished ? 'finished' : 'playing',
+  format: RoomFormat = 'hidden',
+) => room('doubt', 'doubtPlayerId', doubtState(finished, phase), roomStatus, format);
 
 // ---------- getting there ----------
 

@@ -2241,11 +2241,18 @@ interface FakeGl {
     refusal: string;
     /** How often the context has been asked for an error. */
     asked: number;
+    /** What the context gives as its renderer, and what the debugging extension gives as the real one, if it has that extension. */
+    renderer: string | null;
+    unmasked: string | null;
+    /** Every extension asked for, in order. */
+    extensions: string[];
   };
 }
 
 /** The numbers the anisotropy extension gives its two names. */
 const SHARPNESS = { TEXTURE_MAX_ANISOTROPY_EXT: 0x84fe, MAX_TEXTURE_MAX_ANISOTROPY_EXT: 0x84ff } as const;
+/** The numbers the debugging extension gives its names. */
+const DRIVER = { UNMASKED_VENDOR_WEBGL: 0x9245, UNMASKED_RENDERER_WEBGL: 0x9246 } as const;
 
 /**
  * A WebGL2 context that draws nothing. It hands out a new object for every
@@ -2257,7 +2264,18 @@ function fakeGl(): FakeGl {
   const calls: Record<string, number> = {};
   // No error is 0 in WebGL, and code is free to count on that.
   const constants = new Map<string, number>([['NO_ERROR', 0]]);
-  const state: FakeGl['state'] = { lost: false, compiles: true, anisotropy: null, errors: [], refuses: null, refusal: 'OUT_OF_MEMORY', asked: 0 };
+  const state: FakeGl['state'] = {
+    lost: false,
+    compiles: true,
+    anisotropy: null,
+    errors: [],
+    refuses: null,
+    refusal: 'OUT_OF_MEMORY',
+    asked: 0,
+    renderer: null,
+    unmasked: null,
+    extensions: [],
+  };
   const sharpness: number[] = [];
   const cleared: number[][] = [];
   let made = 0;
@@ -2273,8 +2291,18 @@ function fakeGl(): FakeGl {
     getProgramParameter: (_program: object, name: number) => (name === constant('LINK_STATUS') ? true : 0),
     getShaderInfoLog: () => 'it will not compile',
     getProgramInfoLog: () => '',
-    getExtension: (name: string) => (name === 'EXT_texture_filter_anisotropic' && state.anisotropy !== null ? SHARPNESS : null),
-    getParameter: (name: number) => (name === SHARPNESS.MAX_TEXTURE_MAX_ANISOTROPY_EXT ? state.anisotropy : 0),
+    getExtension: (name: string) => {
+      state.extensions.push(name);
+      if (name === 'EXT_texture_filter_anisotropic') return state.anisotropy !== null ? SHARPNESS : null;
+      if (name === 'WEBGL_debug_renderer_info') return state.unmasked !== null ? DRIVER : null;
+      return null;
+    },
+    getParameter: (name: number) => {
+      if (name === SHARPNESS.MAX_TEXTURE_MAX_ANISOTROPY_EXT) return state.anisotropy;
+      if (name === DRIVER.UNMASKED_RENDERER_WEBGL) return state.unmasked;
+      if (name === constant('RENDERER')) return state.renderer ?? 0;
+      return 0;
+    },
     // As in WebGL: asking for more sharpness than the device has is refused, with a flag and nothing else.
     texParameterf: (_target: number, name: number, value: number) => {
       if (name !== SHARPNESS.TEXTURE_MAX_ANISOTROPY_EXT) return;
@@ -2582,10 +2610,12 @@ describe('the choice of renderer', () => {
   });
 
   /** A cabinet's two canvases and a renderer for them. */
-  const setUp = (search: string, webgl: boolean) => {
+  const setUp = (search: string, webgl: boolean, driver: { renderer?: string; unmasked?: string } = {}) => {
     fakeDocument();
     const flat = fake2d();
     const fake = fakeGl();
+    fake.state.renderer = driver.renderer ?? null;
+    fake.state.unmasked = driver.unmasked ?? null;
     const field = fakeCanvas({ '2d': flat.context });
     const under = fakeCanvas({ webgl2: webgl ? fake.gl : null });
     const renderer = createRenderer(field.canvas, under.canvas, search);
@@ -2730,6 +2760,50 @@ describe('the choice of renderer', () => {
     const { renderer, under } = setUp('?renderer=webgl', true);
     expect(renderer.kind).toBe('webgl');
     expect(under.asked[0].options?.failIfMajorPerformanceCaveat).toBe(false);
+    // Even where the CPU would draw it.
+    const software = setUp('?renderer=webgl', true, { renderer: 'WebKit WebGL', unmasked: SWIFTSHADER });
+    expect(software.renderer.kind).toBe('webgl');
+  });
+
+  /** What Chromium 158 without a graphics card gives as its driver, with `failIfMajorPerformanceCaveat` asked and all. */
+  const SWIFTSHADER = 'ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)';
+
+  it('draws on the canvas when the browser gives a context the CPU would draw, though it was asked not to', () => {
+    // Chromium gives a stand-in for the renderer's name, and the real one through the debugging extension.
+    const chromium = setUp('', true, { renderer: 'WebKit WebGL', unmasked: SWIFTSHADER });
+    expect(chromium.renderer.kind).toBe('2d');
+    expect(chromium.field.canvas.dataset.renderer).toBe('2d');
+    expect(chromium.under.asked[0].options?.failIfMajorPerformanceCaveat).toBe(true);
+    // Nothing of the scene is made, nothing listens to the context, and the canvas renderer draws.
+    expect(chromium.fake.made()).toBe(0);
+    expect(chromium.under.listeners.size).toBe(0);
+    const blank = chromium.stage(false);
+    chromium.renderer.draw(blank, chromium.machine, options);
+    expect(blank.painted).toBe(true);
+    expect(chromium.fake.calls.drawElementsInstanced).toBeUndefined();
+    chromium.renderer.dispose();
+    // Firefox gives the real name as the renderer, and is not asked for the extension, which it warns about.
+    for (const name of ['llvmpipe (LLVM 15.0.7, 256 bits)', 'Mesa softpipe', 'Microsoft Basic Render Driver', 'Software Adapter']) {
+      const firefox = setUp('', true, { renderer: name, unmasked: name });
+      expect(firefox.renderer.kind, name).toBe('2d');
+      expect(firefox.fake.state.extensions).not.toContain('WEBGL_debug_renderer_info');
+    }
+  });
+
+  it('draws in 3D on a graphics card, whichever way the browser names it', () => {
+    for (const driver of [
+      { renderer: 'WebKit WebGL', unmasked: 'ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Direct3D11 vs_5_0 ps_5_0, D3D11)' },
+      { renderer: 'WebKit WebGL', unmasked: 'Apple GPU' },
+      // A browser that hides the real name has nothing more to go on, and is taken at its word.
+      { renderer: 'WebKit WebGL' },
+      { renderer: 'Mali-G78, or similar' },
+      { renderer: 'Radeon R9 200 Series, or similar' },
+    ]) {
+      const { renderer, fake } = setUp('', true, driver);
+      expect(renderer.kind, JSON.stringify(driver)).toBe('webgl');
+      if (driver.renderer !== 'WebKit WebGL') expect(fake.state.extensions).not.toContain('WEBGL_debug_renderer_info');
+      renderer.dispose();
+    }
   });
 
   it('hands over to the canvas when the context is lost, and back when it is restored', () => {

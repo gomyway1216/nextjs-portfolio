@@ -40,7 +40,7 @@ export function askedFor(search: string): RendererKind | null {
  * screen in the back wall is the page's own and shows through the picture.
  * Unless the address insists, a browser that could only draw it in software
  * says no instead, and the canvas renderer, which is quick in software,
- * takes over.
+ * takes over. Not every browser says no: see `inSoftware`.
  */
 export const sceneContext = (insist: boolean): WebGLContextAttributes => ({
   alpha: true,
@@ -50,6 +50,27 @@ export const sceneContext = (insist: boolean): WebGLContextAttributes => ({
   stencil: false,
   failIfMajorPerformanceCaveat: !insist,
 });
+
+/** The names a graphics driver goes by when there is no graphics card behind it and the CPU draws every pixel. */
+const SOFTWARE = /swiftshader|llvmpipe|softpipe|lavapipe|software|basic render/i;
+
+/**
+ * Whether `gl` is drawn by the CPU. A browser is meant to refuse such a
+ * context when `failIfMajorPerformanceCaveat` is asked, and Chromium 149
+ * did; Chromium 158 hands out its SwiftShader context all the same, and the
+ * 3D scene, quick on any graphics card, runs there at a few frames a second. So the driver's name is read as well. Most browsers give
+ * it as the renderer; Chromium and Safari give only a stand-in there and the
+ * real one through an extension, which is asked for only then: Firefox warns
+ * on the console when a page asks it for that extension.
+ */
+export function inSoftware(gl: WebGL2RenderingContext): boolean {
+  let name: unknown = gl.getParameter(gl.RENDERER);
+  if (name === 'WebKit WebGL') {
+    const info = gl.getExtension('WEBGL_debug_renderer_info');
+    if (info) name = gl.getParameter(info.UNMASKED_RENDERER_WEBGL);
+  }
+  return typeof name === 'string' && SOFTWARE.test(name);
+}
 
 /**
  * How much of a fever's wash of colour goes over the 3D scene. The wash was
@@ -77,7 +98,9 @@ export function createRenderer(field: HTMLCanvasElement, under: HTMLCanvasElemen
   const context = field.getContext('2d');
   if (!context) return null;
   const asked = askedFor(search);
-  const gl = under && asked !== '2d' ? under.getContext('webgl2', sceneContext(asked === 'webgl')) : null;
+  const given = under && asked !== '2d' ? under.getContext('webgl2', sceneContext(asked === 'webgl')) : null;
+  // A context drawn in software is left alone, as if it had been refused, unless the address insists.
+  const gl = given && (asked === 'webgl' || !inSoftware(given)) ? given : null;
   let scene: Scene3d | null = null;
   // What the upper canvas was last cleared for: nothing has to be drawn on it again while that still holds.
   let cleared: Stage | null = null;

@@ -13,8 +13,9 @@ const jsonReporterToStdout: Plugin = {
   name: 'json-reporter-to-stdout',
   configureVitest({ vitest }) {
     vitest.config.reporters = vitest.config.reporters.map((reporter) => {
+      if (!Array.isArray(reporter) || reporter[0] !== 'json') return reporter;
       const [name, options] = reporter;
-      if (name !== 'json' || (options as { outputFile?: unknown }).outputFile) return reporter;
+      if ((options as { outputFile?: unknown }).outputFile) return reporter;
       return [name, { ...options, stdout: true }];
     });
   },

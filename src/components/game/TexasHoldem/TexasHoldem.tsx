@@ -104,7 +104,8 @@ function Setup({ strings, onStart }: { strings: HoldemStrings; onStart: (count: 
 
 /** A seat's dealer or blind marker: a short code on screen, the full name for tooltips and screen readers. */
 function PositionBadge({ className, label, text }: { className: string; label: string; text: string }) {
-  return <span className={`${styles.positionBadge} ${className}`} title={label} aria-label={label}>{text}</span>;
+  // role="img" makes screen readers read the label; aria-label on a plain span is often ignored.
+  return <span role="img" className={`${styles.positionBadge} ${className}`} title={label} aria-label={label}>{text}</span>;
 }
 
 function Seat({ state, player, index, strings }: {

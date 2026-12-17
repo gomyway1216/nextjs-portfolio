@@ -102,6 +102,11 @@ function Setup({ strings, onStart }: { strings: HoldemStrings; onStart: (count: 
   );
 }
 
+/** A seat's dealer or blind marker: a short code on screen, the full name for tooltips and screen readers. */
+function PositionBadge({ className, label, text }: { className: string; label: string; text: string }) {
+  return <span className={`${styles.positionBadge} ${className}`} title={label} aria-label={label}>{text}</span>;
+}
+
 function Seat({ state, player, index, strings }: {
   state: GameState;
   player: PlayerState;
@@ -126,9 +131,9 @@ function Seat({ state, player, index, strings }: {
       <div className={styles.seatPanel}>
         <div className={styles.seatNameRow}>
           <strong>{playerName(player, strings)}</strong>
-          {index === state.dealerIndex && <span className={`${styles.positionBadge} ${styles.buttonBadge}`} title={strings.table.dealer} aria-label={strings.table.dealer}>BTN</span>}
-          {index === state.smallBlindIndex && <span className={`${styles.positionBadge} ${styles.smallBlindBadge}`} title={strings.table.smallBlind} aria-label={strings.table.smallBlind}>SB</span>}
-          {index === state.bigBlindIndex && <span className={`${styles.positionBadge} ${styles.bigBlindBadge}`} title={strings.table.bigBlind} aria-label={strings.table.bigBlind}>BB</span>}
+          {index === state.dealerIndex && <PositionBadge className={styles.buttonBadge} label={strings.table.dealer} text="BTN" />}
+          {index === state.smallBlindIndex && <PositionBadge className={styles.smallBlindBadge} label={strings.table.smallBlind} text="SB" />}
+          {index === state.bigBlindIndex && <PositionBadge className={styles.bigBlindBadge} label={strings.table.bigBlind} text="BB" />}
         </div>
         <div className={styles.stack}><i aria-hidden="true" />{chips(player.stack)}</div>
         {madeHand && (

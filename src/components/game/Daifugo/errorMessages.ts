@@ -12,7 +12,13 @@ import type { DaifugoLogEntry } from './multiplayerTypes';
 import type { CardSuit } from './types';
 import { JOKER_RANK, SUIT_SYMBOL, rankToLabel } from './types';
 
-type TranslateFn = (key: string, params?: Record<string, unknown>) => string;
+// Two call signatures instead of one optional `params`: i18next 27's TFunction
+// no longer accepts an explicit `undefined` options argument, so `t` is only
+// assignable to a translator whose params are either absent or present.
+type TranslateFn = {
+  (key: string): string;
+  (key: string, params: Record<string, unknown>): string;
+};
 
 const ERROR_KEY_PREFIX = 'games.daifugo.ui.errors';
 

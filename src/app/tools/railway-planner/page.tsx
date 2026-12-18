@@ -1008,7 +1008,7 @@ export default function RailwayPlannerPage() {
   const customServiceIdRef = useRef(0);
   const isJapanese = i18n.language?.startsWith('ja');
   const numberLocale = isJapanese ? 'ja-JP' : 'en-US';
-  const rp: RailTranslate = (key, options) => t(`home.tools.railwayPlanner.page.${key}`, options);
+  const rp: RailTranslate = (key, options) => t(`home.tools.railwayPlanner.page.${key}`, options ?? {});
   const defaultStationDraft = rp('defaults.newStation');
   const unnamedLine = rp('defaults.unnamedLine');
   const [mapScope, setMapScope] = useState<MapScope>(initialMapScope);

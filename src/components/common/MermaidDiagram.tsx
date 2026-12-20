@@ -44,6 +44,9 @@ export default function MermaidDiagram({ chart, defer = false, minWidth = 640 }:
             startOnLoad: false,
             securityLevel: 'strict',
             theme: 'neutral',
+            // Mermaid 12 defaults to the ELK layout and the "neo" look; keep the diagrams as they looked on 11.
+            layout: 'dagre',
+            look: 'classic',
           });
           mermaidInitialized = true;
         }

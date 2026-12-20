@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { withClassicLayout } from '@/lib/mermaidClassicLayout';
 
 interface MermaidDiagramProps {
   chart: string;
@@ -44,15 +45,14 @@ export default function MermaidDiagram({ chart, defer = false, minWidth = 640 }:
             startOnLoad: false,
             securityLevel: 'strict',
             theme: 'neutral',
-            // Mermaid 12 defaults to the ELK layout and the "neo" look; keep the diagrams as they looked on 11.
-            layout: 'dagre',
+            // Mermaid 12 defaults to the "neo" look; keep the classic one from 11. The layout is set per diagram.
             look: 'classic',
           });
           mermaidInitialized = true;
         }
 
         const renderId = `mermaid-${Math.random().toString(36).slice(2)}`;
-        const result = await mermaid.render(renderId, chart);
+        const result = await mermaid.render(renderId, withClassicLayout(chart));
         if (!cancelled) {
           setSvg(result.svg);
         }

@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 import { execSync } from "node:child_process";
 import packageJson from "./package.json";
+import { REMOTE_IMAGE_PATTERNS } from "./src/lib/imageRemotePatterns";
 
 function readGitSha(): string {
   try {
@@ -12,6 +13,88 @@ function readGitSha(): string {
   }
 }
 
+// Content-Security-Policy, sent in REPORT-ONLY mode: browsers report what this policy would block to
+// /api/csp-report and block nothing. Once the reports are quiet it can be switched to enforcing.
+// 'unsafe-inline' scripts stay because Next's inline bootstrap scripts carry no nonce (static pages can't have one).
+// Reports go through report-uri only: every current browser still honours it, while a browser that sees `report-to`
+// ignores report-uri and queues reports for the Reporting API, whose delivery could not be verified here.
+const CSP_REPORT_PATH = '/api/csp-report';
+
+// Vercel's preview toolbar (comments, feedback) on preview deployments only.
+const VERCEL_PREVIEW = process.env.VERCEL_ENV === 'preview';
+const vercelLive = (...sources: string[]) => (VERCEL_PREVIEW ? sources : []);
+
+const CSP_DIRECTIVES: Record<string, string[]> = {
+  'default-src': ["'self'"],
+  'script-src': [
+    "'self'",
+    "'unsafe-inline'",
+    // The shogi engine and the Tomoshibi (Godot) build compile WebAssembly.
+    "'wasm-unsafe-eval'",
+    // Firebase Auth loads gapi for its sign-in iframe.
+    'https://apis.google.com',
+    // reCAPTCHA for the phone second factor (sign-in, admin security page).
+    'https://www.google.com/recaptcha/',
+    'https://www.gstatic.com/recaptcha/',
+    // The Realtime Database's long-polling fallback loads scripts from the database host.
+    'https://*.firebaseio.com',
+    ...vercelLive('https://vercel.live'),
+  ],
+  'style-src': ["'self'", "'unsafe-inline'", ...vercelLive('https://vercel.live')],
+  // Images come from many hosts (hobby items, blog content, profile images, Starcat portraits); https: keeps it to TLS.
+  'img-src': ["'self'", 'data:', 'blob:', 'https:'],
+  // next/font self-hosts Geist, so no font host is needed.
+  'font-src': ["'self'", 'data:', ...vercelLive('https://vercel.live', 'https://assets.vercel.com')],
+  'connect-src': [
+    "'self'",
+    // Firebase Auth (identitytoolkit, securetoken), Firestore, Storage uploads, the shogi weights bucket.
+    'https://*.googleapis.com',
+    // Realtime Database (online rooms).
+    'https://*.firebaseio.com',
+    'wss://*.firebaseio.com',
+    // Cloud Functions called from the browser (v1 and v2 URLs).
+    'https://*.cloudfunctions.net',
+    'https://*.a.run.app',
+    ...vercelLive('https://vercel.live', 'wss://ws-us3.pusher.com'),
+  ],
+  'frame-src': [
+    "'self'",
+    // Video embeds in rich text (the providers src/lib/sanitizeHtml.ts lets through).
+    'https://www.youtube.com',
+    'https://youtube.com',
+    'https://www.youtube-nocookie.com',
+    'https://player.vimeo.com',
+    // Firebase Auth's sign-in helper iframe on the auth domain.
+    'https://*.firebaseapp.com',
+    'https://www.google.com/recaptcha/',
+    'https://recaptcha.google.com',
+    ...vercelLive('https://vercel.live'),
+  ],
+  'media-src': [
+    "'self'",
+    'data:',
+    'blob:',
+    // Study article narration (functions/src/audio/storageService.ts stores it in the default bucket).
+    'https://storage.googleapis.com/yudai-portfolio.appspot.com/',
+  ],
+  'worker-src': ["'self'", 'blob:'],
+  'object-src': ["'none'"],
+  'base-uri': ["'self'"],
+  'form-action': ["'self'"],
+  'frame-ancestors': ["'none'"],
+  'report-uri': [CSP_REPORT_PATH],
+};
+
+function serializeCsp(directives: Record<string, string[]>): string {
+  return Object.entries(directives)
+    .map(([name, sources]) => [name, ...sources].join(' '))
+    .join('; ');
+}
+
+const CSP_REPORT_ONLY = serializeCsp(CSP_DIRECTIVES);
+// The Tomoshibi build is framed by its own page on this site (see the X-Frame-Options exception below).
+const CSP_REPORT_ONLY_SAME_ORIGIN_FRAMING = serializeCsp({ ...CSP_DIRECTIVES, 'frame-ancestors': ["'self'"] });
+
 const nextConfig: NextConfig = {
   // Build metadata exposed to the browser. Used by the client-side activity
   // log helper and the Cloud Function fetch wrapper to attach
@@ -20,10 +103,35 @@ const nextConfig: NextConfig = {
   env: {
     NEXT_PUBLIC_APP_VERSION: packageJson.version,
     NEXT_PUBLIC_APP_BUILD_SHA: readGitSha(),
+    // A build on Vercel ships without the shogi AI's 94.7MB weights (.vercelignore), and its worker fetches them from
+    // the public asset bucket instead; anywhere else they are in public/ as before. See ShogiImproved/weightsAsset.ts.
+    NEXT_PUBLIC_SHOGI_WEIGHTS_REMOTE: process.env.VERCEL === "1" ? "1" : "",
+    // Only a build on Vercel sends activity logs on to production's activity_logs; CI's e2e server and a developer's
+    // server drop them. See src/app/api/_lib/activityLogForwarding.ts.
+    ACTIVITY_LOG_BUILT_ON_VERCEL: process.env.VERCEL === "1" ? "1" : "",
   },
 
   // Disable React StrictMode to suppress warnings from third-party packages
   reactStrictMode: false,
+
+  // Don't advertise the framework in an `X-Powered-By` response header.
+  poweredByHeader: false,
+
+  experimental: {
+    // How Turbopack groups CSS modules into the stylesheets a route links. The default ("loose") merged the
+    // modules of unrelated routes into shared files: every medal machine linked Baccarat's, Blackjack's,
+    // Craps', Fishing's, Janken's, Mahjong's and the shogi pieces' styles (about 36 KB brotli of
+    // render-blocking CSS it never uses), and the home page and /blog the memory dashboard's, /projects',
+    // /growth's and /tools'. "graph" groups modules by the routes that import them together. On this app
+    // it links less CSS on every route (none more; 12 routes link one more, smaller file), and every route
+    // still renders with the same computed styles.
+    cssChunking: 'graph',
+    // Don't reuse Turbopack's build cache (on by default since Next 16.3; Vercel restores `.next/cache` from the
+    // previous deployment). On Vercel it shipped src/app/globals.css one deployment late: the #996 build served
+    // the stylesheet as it was before #996, and the build that reverted #996 served #996's version. Every
+    // build now compiles from source.
+    turbopackFileSystemCacheForBuild: false,
+  },
 
   // Enable SCSS support
   sassOptions: {
@@ -35,28 +143,8 @@ const nextConfig: NextConfig = {
   // Image optimization configuration
   images: {
     qualities: [75, 95],
-    remotePatterns: [
-      {
-        protocol: 'https',
-        hostname: 'firebasestorage.googleapis.com',
-      },
-      {
-        protocol: 'https',
-        hostname: 'storage.googleapis.com',
-      },
-      {
-        protocol: 'https',
-        hostname: 'upload.wikimedia.org',
-      },
-      {
-        protocol: 'https',
-        hostname: 'picsum.photos',
-      },
-      {
-        protocol: 'https',
-        hostname: 'cdn.myanimelist.net',
-      },
-    ],
+    // Remote images are limited to this site's own storage buckets and a few hosts; see src/lib/imageRemotePatterns.ts.
+    remotePatterns: REMOTE_IMAGE_PATTERNS,
   },
 
   // Webpack configuration to suppress source map warnings
@@ -83,9 +171,7 @@ const nextConfig: NextConfig = {
     },
   },
 
-  // Baseline security response headers applied to every route.
-  // CSP is intentionally not set here — it requires per-page nonce wiring to
-  // not break Next/inline scripts and is best handled in middleware.
+  // Baseline security response headers applied to every route, plus the report-only CSP above.
   async headers() {
     return [
       {
@@ -142,10 +228,6 @@ const nextConfig: NextConfig = {
         headers: [{ key: 'Cross-Origin-Resource-Policy', value: 'same-origin' }],
       },
       {
-        source: '/shogi-halfkp64-rki16-weights.bin',
-        headers: [{ key: 'Cross-Origin-Resource-Policy', value: 'same-origin' }],
-      },
-      {
         source: '/shogi-halfkp81-production-weights.bin',
         headers: [{ key: 'Cross-Origin-Resource-Policy', value: 'same-origin' }],
       },
@@ -164,6 +246,35 @@ const nextConfig: NextConfig = {
             key: 'Strict-Transport-Security',
             value: 'max-age=63072000; includeSubDomains; preload',
           },
+          { key: 'Content-Security-Policy-Report-Only', value: CSP_REPORT_ONLY },
+        ],
+      },
+      {
+        // The Tomoshibi build is a Godot HTML5 export served from public/ and shown
+        // in a same-origin iframe, so the site-wide X-Frame-Options: DENY below
+        // blocks it — DENY refuses framing even by the same site. Without this the
+        // page renders its play button and the iframe stays empty (403).
+        //
+        // frame-ancestors 'self' is the modern equivalent and takes precedence over
+        // X-Frame-Options where both are sent; SAMEORIGIN is repeated here for
+        // browsers that only read the old header. Nothing else gains framing rights.
+        source: '/games/tomoshibi/:path*',
+        headers: [
+          { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+          { key: 'Content-Security-Policy', value: "frame-ancestors 'self'" },
+          { key: 'Content-Security-Policy-Report-Only', value: CSP_REPORT_ONLY_SAME_ORIGIN_FRAMING },
+        ],
+      },
+      {
+        // index.wasm is the Godot engine template, identical across exports unless the
+        // engine version changes. It is NOT content-hashed, though: upgrading Godot
+        // replaces this same filename, and a visitor holding a year-old immutable copy
+        // would pair an old engine with a new index.pck and fail to boot, with no way
+        // to tell them to refresh. Revalidation keeps the win (the 38MB body is not
+        // resent while it matches) without that trap.
+        source: '/games/tomoshibi/index.wasm',
+        headers: [
+          { key: 'Cache-Control', value: 'public, max-age=0, must-revalidate' },
         ],
       },
     ];

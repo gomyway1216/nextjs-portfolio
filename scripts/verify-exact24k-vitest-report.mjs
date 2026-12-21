@@ -322,7 +322,7 @@ function validateNodeTestPreamble(steps, jobId) {
   );
   assertExactKeys(setup, ["uses", "with"], `${jobId} setup-node step`);
   assert(
-    setup.uses === "actions/setup-node@v6",
+    setup.uses === "actions/setup-node@v7",
     `${jobId} setup-node action drifted`,
   );
   assertExactKeys(
@@ -488,7 +488,7 @@ export function validateExact24kCiWiring(inventory, options = {}) {
   );
   const scannerSteps = exactOrderedSteps(scannerJob, "exact24k_scanner", [
     "uses:actions/checkout@v7",
-    "uses:actions/setup-node@v6",
+    "uses:actions/setup-node@v7",
     "name:Pin npm to 11.14.1 (matches package.json packageManager)",
     "name:Install dependencies",
     "name:Run the exact scanner file",
@@ -524,7 +524,7 @@ export function validateExact24kCiWiring(inventory, options = {}) {
   const teacherJob = requiredJobRecords.exact24k_teacher;
   const teacherSteps = exactOrderedSteps(teacherJob, "exact24k_teacher", [
     "uses:actions/checkout@v7",
-    "uses:actions/setup-node@v6",
+    "uses:actions/setup-node@v7",
     "name:Pin npm to 11.14.1 (matches package.json packageManager)",
     "name:Install dependencies",
     "name:Run the exact Teacher checkpoint file",

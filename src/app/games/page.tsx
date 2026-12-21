@@ -1,12 +1,13 @@
 'use client';
 
 import type { CSSProperties } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { useTranslation } from 'react-i18next';
-import { games } from '@/components/game/constants/games';
+import { games, getGameCoverPath } from '@/components/game/constants/games';
 import styles from './games-page.module.css';
 
-type Category = 'Arcade' | 'Strategy' | 'Puzzle' | 'RPG' | 'Card';
+type Category = 'Arcade' | 'Strategy' | 'Puzzle' | 'RPG' | 'Card' | 'Party';
 
 const difficultyKey = (d: string) => {
   switch (d) {
@@ -19,6 +20,7 @@ const difficultyKey = (d: string) => {
 
 const categoryKey = (c: string) => {
   switch (c) {
+    case 'Party': return 'games.category.party';
     case 'Arcade': return 'games.category.arcade';
     case 'Strategy': return 'games.category.strategy';
     case 'Puzzle': return 'games.category.puzzle';
@@ -28,9 +30,10 @@ const categoryKey = (c: string) => {
   }
 };
 
-const categoryOrder: Category[] = ['Arcade', 'Strategy', 'Puzzle', 'RPG', 'Card'];
+const categoryOrder: Category[] = ['Party', 'Arcade', 'Strategy', 'Puzzle', 'RPG', 'Card'];
 
 const categoryAccent: Record<Category, { accent: string; surface: string; soft: string }> = {
+  Party: { accent: '#8250df', surface: '#ddfa73', soft: '#ad87f4' },
   Arcade: { accent: '#007aff', surface: '#9bd7ff', soft: '#5e5ce6' },
   Strategy: { accent: '#34c759', surface: '#a8f0c6', soft: '#30b0c7' },
   Puzzle: { accent: '#ff9500', surface: '#ffd59b', soft: '#ff375f' },
@@ -102,7 +105,7 @@ export default function GamesPage() {
         </div>
 
         <section className={styles.grid} aria-label={t('games.collection')}>
-          {games.map((game) => {
+          {games.map((game, index) => {
             const title = t(`games.${game.id}.title`);
             const description = t(`games.${game.id}.description`);
             const difficultyLabel = t(difficultyKey(game.difficulty));
@@ -117,7 +120,14 @@ export default function GamesPage() {
               >
                 <article className={styles.card}>
                   <div className={styles.media} aria-hidden="true">
-                    <span className={styles.thumbnail}>{game.thumbnail}</span>
+                    <Image
+                      className={styles.coverImage}
+                      src={getGameCoverPath(game.id)}
+                      alt=""
+                      fill
+                      loading={index < 5 ? 'eager' : 'lazy'}
+                      sizes="(min-width: 1440px) 19vw, (min-width: 1200px) 23vw, (min-width: 900px) 31vw, (min-width: 680px) 47vw, 100vw"
+                    />
                   </div>
                   <div className={styles.content}>
                     <div className={styles.cardHeader}>

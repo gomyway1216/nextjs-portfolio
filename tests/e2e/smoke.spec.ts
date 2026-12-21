@@ -1,13 +1,17 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures';
+
+import { arrived } from './streamedPage';
 
 // Data-independent smoke checks: these must pass with placeholder
 // Firebase credentials (CI), where every Firestore-backed section
 // renders its fallback state.
 
 test('home page renders the hero and sidebar navigation', async ({ page }) => {
-  const response = await page.goto('/');
+  const response = await page.goto('/', { waitUntil: 'domcontentloaded' });
   expect(response).not.toBeNull();
   expect(response!.status()).toBe(200);
+  // The page streams in: until React lets go of its hidden copy there are two sidebars (seen in Firefox).
+  await arrived(page);
 
   await expect(page.getByRole('heading', { level: 1, name: 'Yudai Yaguchi' })).toBeVisible();
   await expect(page.locator('.header-left')).toBeVisible();
@@ -15,7 +19,11 @@ test('home page renders the hero and sidebar navigation', async ({ page }) => {
   const sidebarNavHrefs = await page
     .locator('.header-left .nav-menu a.nav-link')
     .evaluateAll((links) => links.map((link) => link.getAttribute('href')));
-  expect(sidebarNavHrefs).toEqual([
+  // "Writing" is listed only where the site has writings (Header.tsx `showWriting`): never with CI's placeholder
+  // store, always on production. Where it is, it stands between Education and Blog.
+  const writing = sidebarNavHrefs.indexOf('/#writing');
+  if (writing !== -1) expect(sidebarNavHrefs[writing - 1]).toBe('/#education');
+  expect(sidebarNavHrefs.filter((href) => href !== '/#writing')).toEqual([
     '/#home',
     '/#impact',
     '/#resume',
@@ -37,7 +45,7 @@ test('home page renders the hero and sidebar navigation', async ({ page }) => {
 });
 
 test('games page lists game cards from the static catalog', async ({ page }) => {
-  const response = await page.goto('/games');
+  const response = await page.goto('/games', { waitUntil: 'domcontentloaded' });
   expect(response).not.toBeNull();
   expect(response!.status()).toBe(200);
 

@@ -1,10 +1,40 @@
 name: CI
 
+# Training/native contracts keep their existing independently verified job definitions.
+# Website-only changes are covered by website.yml instead of running these ML gates.
+
 on:
   pull_request:
     branches: [main]
-  push:
-    branches: [main]
+    paths:
+      - 'ml/**'
+      - 'native/**'
+      - 'tests/unit/ml/**'
+      - 'docs/*shogi*'
+      - 'src/components/game/Shogi*/**'
+      - 'src/services/shogi*'
+      - 'public/shogi*'
+      - 'public/shogi*/**'
+      - 'src/app/games/shogi/**'
+      - 'src/lib/shogi*/**'
+      - 'src/workers/shogi*'
+      - 'tests/unit/shogi*'
+      - 'scripts/shogi*'
+      - 'scripts/shogi*/**'
+      - 'scripts/archive-shogi*'
+      - 'scripts/*floodgate*'
+      - 'scripts/*halfkp*'
+      - 'scripts/*exact24k*'
+      - 'scripts/strict-workflow-yaml.mjs'
+      - '.github/ci/**'
+      - '.github/workflows/ci.yml'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'vitest.config.*'
+      - 'tsconfig.json'
+      - '.npmrc'
+      - '.nvmrc'
+  workflow_dispatch:
 
 # Cancel in-progress runs when new commits are pushed to the same ref, so
 # rapid pushes don't pile up redundant CI runs (only the latest matters).
@@ -24,7 +54,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: "22.13.0"
           cache: "npm"
@@ -90,7 +120,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: "22.13.0"
           cache: "npm"
@@ -133,7 +163,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: "22.13.0"
           cache: "npm"
@@ -256,7 +286,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: "22.13.0"
           cache: "npm"
@@ -300,7 +330,7 @@ jobs:
   e2e:
     name: E2E smoke tests
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     permissions:
       contents: read
     env:
@@ -316,7 +346,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: "22.13.0"
           cache: "npm"

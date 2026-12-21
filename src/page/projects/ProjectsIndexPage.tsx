@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import PageIntro from '@/components/common/PageIntro';
-import { getProjectPath } from '@/lib/projectRoutes';
+import { buildProjectSlugMap, getProjectPath } from '@/lib/projectRoutes';
 import { createPlainTextExcerpt } from '@/lib/text';
 import * as util from '@/lib/utils/util';
 import type { Project } from '@/services/projectsService';
@@ -34,14 +34,20 @@ function matchesCategory(project: Project, category: ProjectCategory): boolean {
   return project.categories?.includes(category) ?? false;
 }
 
-export default function ProjectsIndexPage() {
+interface ProjectsIndexPageProps {
+  initialProjects?: Project[];
+}
+
+export default function ProjectsIndexPage({ initialProjects }: ProjectsIndexPageProps) {
   const { t } = useTranslation();
-  const [projects, setProjects] = useState<Project[]>([]);
+  const [projects, setProjects] = useState<Project[]>(() => sortProjectsByDate(initialProjects ?? []));
   const [activeCategory, setActiveCategory] = useState<ProjectCategory>('All');
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(initialProjects === undefined);
   const [hasError, setHasError] = useState(false);
 
   useEffect(() => {
+    if (initialProjects !== undefined) return;
+
     let cancelled = false;
 
     const fetchProjects = async () => {
@@ -63,12 +69,15 @@ export default function ProjectsIndexPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [initialProjects]);
 
   const filteredProjects = useMemo(
     () => projects.filter((project) => matchesCategory(project, activeCategory)),
     [activeCategory, projects],
   );
+  // Slugs are only unique relative to the whole list, so derive them here
+  // rather than per card.
+  const slugMap = useMemo(() => buildProjectSlugMap(projects), [projects]);
 
   const categoryCount = categories.filter(
     (category) => category !== 'All' && projects.some((project) => matchesCategory(project, category)),
@@ -137,7 +146,8 @@ export default function ProjectsIndexPage() {
               return (
                 <Link
                   className={styles.card}
-                  href={getProjectPath(project.id)}
+                  href={getProjectPath(project, slugMap)}
+                  prefetch
                   key={project.id}
                   aria-label={t('projectsPage.cardLabel', { title: project.title })}
                 >

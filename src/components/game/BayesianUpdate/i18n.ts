@@ -52,6 +52,14 @@ export interface BayesianStrings {
   historyTruncated: (n: number) => string;
   noFlipsYet: string;
 
+  traceHeading: string;
+  traceAxis: string;
+  traceEmpty: string;
+  traceHint: string;
+  traceSummary: (flips: number, before: string, now: string) => string;
+  chartAriaTrace: (flips: number, mean: string, lo: string, hi: string) => string;
+  chartAriaTraceEmpty: string;
+
   // Sim tab
   simTrueP: string;
   simSteps: string;
@@ -68,7 +76,7 @@ export interface BayesianStrings {
   simStatSpread: string;
   simStatTheory: string;
   simFinalCaption: string;
-  flipsAxis: (n: string) => string;
+  flipsAxis: (n: number) => string;
   posteriorMeanAxis: (trials: number) => string;
 }
 
@@ -124,6 +132,16 @@ const ja: BayesianStrings = {
   historyTruncated: (n) => `(直近 ${n} 回のみ表示)`,
   noFlipsYet: 'まだコインを振っていません。',
 
+  traceHeading: '推定の歩み',
+  traceAxis: '事後平均と 95% 信用区間',
+  traceEmpty: 'コインを振ると、ここに推定の推移が描かれます。',
+  traceHint: '線は事後平均、帯は 95% 信用区間。横軸は今回これまでに振った回数です。',
+  traceSummary: (flips, before, now) =>
+    `95% 信用区間の幅: 振る前 ${before} → ${flips.toLocaleString('ja-JP')} 回後 ${now}`,
+  chartAriaTrace: (flips, mean, lo, hi) =>
+    `${flips.toLocaleString('ja-JP')} 回振る間の事後平均と 95% 信用区間の推移。現在の事後平均は ${mean}、区間は ${lo} から ${hi}`,
+  chartAriaTraceEmpty: '事後平均と 95% 信用区間の推移。まだコインを振っていません',
+
   simTrueP: '真の確率 p',
   simSteps: 'ステップ数',
   simTrials: '試行回数',
@@ -143,9 +161,11 @@ const ja: BayesianStrings = {
   simStatTheory: '理論 std ≈ √(p(1−p)/N)',
   simFinalCaption:
     '試行間 std が理論値 √(p(1−p)/N) と一致すれば、ベイズ推定が最尤推定 (単純平均) と漸近的に同じ収束率を持つことが分かります。',
-  flipsAxis: (n) => `${n} 回`,
+  flipsAxis: (n) => `${n.toLocaleString('ja-JP')} 回`,
   posteriorMeanAxis: (trials) => `事後平均 / 試行 (${trials} 試行)`,
 };
+
+const enFlips = (n: number) => `${n.toLocaleString('en-US')} ${n === 1 ? 'flip' : 'flips'}`;
 
 const en: BayesianStrings = {
   title: 'Bayesian Update',
@@ -199,6 +219,16 @@ const en: BayesianStrings = {
   historyTruncated: (n) => `(showing last ${n} only)`,
   noFlipsYet: "You haven't flipped the coin yet.",
 
+  traceHeading: 'How your estimate has moved',
+  traceAxis: 'posterior mean with 95% credible interval',
+  traceEmpty: 'Flip the coin and the path of your estimate is drawn here.',
+  traceHint: 'The line is the posterior mean, the band the 95% credible interval. The horizontal axis is the number of flips so far in this run.',
+  traceSummary: (flips, before, now) =>
+    `95% interval width: ${before} before any flips → ${now} after ${enFlips(flips)}`,
+  chartAriaTrace: (flips, mean, lo, hi) =>
+    `Posterior mean and 95% credible interval over ${enFlips(flips)}. The posterior mean is now ${mean}, the interval ${lo} to ${hi}`,
+  chartAriaTraceEmpty: 'Posterior mean and 95% credible interval over time. No flips yet',
+
   simTrueP: 'True probability p',
   simSteps: 'Steps',
   simTrials: 'Trials',
@@ -218,7 +248,7 @@ const en: BayesianStrings = {
   simStatTheory: 'Theory std ≈ √(p(1−p)/N)',
   simFinalCaption:
     'When the across-trial std matches the theoretical √(p(1−p)/N), it shows the Bayesian estimate converges at the same asymptotic rate as the MLE (the simple average).',
-  flipsAxis: (n) => `${n} flips`,
+  flipsAxis: enFlips,
   posteriorMeanAxis: (trials) => `posterior mean / trial (${trials} trials)`,
 };
 

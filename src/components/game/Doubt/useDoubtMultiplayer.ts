@@ -13,7 +13,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { generatePlayerId, type MultiplayerContext } from '@/services/gameRoomService';
 import * as gameActionClient from '@/services/gameActionClient';
-import { subscribeToPath } from '@/lib/firebaseRealtimeDb';
+import {
+  handsJsonFor,
+  hiddenCards,
+  hiddenGameIdOf,
+  subscribeToRoomWithPrivate,
+  type PrivateGameView,
+} from '@/services/gamePrivateState';
 import type {
   DoubtGameRoom,
   DoubtNetworkState,
@@ -41,6 +47,13 @@ type WireState = {
   handsJson?: string;
   pileJson?: string;
   pendingClaimJson?: string;
+  /**
+   * Newer format: the game's id, and counts in place of `handsJson` and
+   * `pileJson`; `pendingClaimJson` then has no `cardIds`.
+   */
+  gameId?: string;
+  handCountsJson?: string;
+  pileCount?: number;
   finishedOrderJson?: string;
   ranksJson?: string;
   logJson?: string;
@@ -49,6 +62,23 @@ type WireState = {
 function safeParse<T>(s: string | undefined, fallback: T): T {
   if (typeof s !== 'string') return fallback;
   try { return JSON.parse(s) as T; } catch { return fallback; }
+}
+
+/**
+ * A newer-format state (hands, the pile and the claimed cards kept out of
+ * the room, see gamePrivateState) in the older shape: this player's own hand
+ * from their private view, every other hand and the pile as stand-ins of the
+ * right size, and the pending claim with no card ids.
+ */
+function withOwnHand(raw: WireState | null | undefined, privateView: PrivateGameView | null, playerId: string) {
+  if (!raw || !hiddenGameIdOf(raw)) return raw;
+  const claim = safeParse<Record<string, unknown> | null>(raw.pendingClaimJson, null);
+  return {
+    ...raw,
+    handsJson: handsJsonFor(raw.handCountsJson, privateView, playerId),
+    pileJson: JSON.stringify(hiddenCards('pile', raw.pileCount ?? 0)),
+    pendingClaimJson: JSON.stringify(claim ? { ...claim, cardIds: [] } : null),
+  };
 }
 
 function rehydrateGameState(raw: WireState | null | undefined): DoubtNetworkState | null {
@@ -117,9 +147,10 @@ export function useDoubtMultiplayer(): UseDoubtMultiplayerReturn {
 
   useEffect(() => {
     if (!context.roomId) return;
-    const unsub = subscribeToPath<DoubtGameRoom & { gameState?: WireState }>(
-      `gameRooms/${context.roomId}`,
-      (roomData) => {
+    const unsub = subscribeToRoomWithPrivate<DoubtGameRoom & { gameState?: WireState }>(
+      context.roomId,
+      playerId,
+      (roomData, privateView) => {
         if (!roomData) {
           setContext((prev) => ({
             ...prev,
@@ -132,7 +163,7 @@ export function useDoubtMultiplayer(): UseDoubtMultiplayerReturn {
           setGameState(null);
           return;
         }
-        const rehydrated = rehydrateGameState(roomData.gameState);
+        const rehydrated = rehydrateGameState(withOwnHand(roomData.gameState, privateView, playerId));
         const rehydratedRoom = (
           rehydrated
             ? { ...roomData, gameState: rehydrated }
@@ -153,7 +184,7 @@ export function useDoubtMultiplayer(): UseDoubtMultiplayerReturn {
       },
     );
     return unsub;
-  }, [context.roomId]);
+  }, [context.roomId, playerId]);
 
   const otherPlayers = useMemo(() => {
     if (!room) return [];

@@ -4,17 +4,24 @@ import { ensureAdmin } from '@/lib/auth-utils';
 import { PROJECTS_COLLECTION } from '@/app/api/constants';
 import { resolveProjectRouteId } from '@/lib/projectRoutes';
 import { getProjectServer } from '@/lib/projects/getProjectsServer';
+import { getProjectByRouteIdCached } from '@/lib/projects/getProjectsCached';
+import { revalidateTag } from 'next/cache';
+import { HOME_PROJECTS_CACHE_TAG } from '@/lib/home/cacheTags';
 
 import { withActivityLog } from '@/app/api/_lib/withActivityLog';
 /**
  * GET /api/projects/[id]
- * Get a single project by ID
+ * Get a single project by its title slug or Firestore id. The cached
+ * project list answers both (no per-request doc read); a fresh doc read
+ * is the fallback only for an id the cache does not know yet (e.g. a
+ * project created moments ago, before the list revalidates).
  */
 export const GET = withActivityLog('next_api.projects.id.GET', async (request: NextRequest,
   { params }: { params: Promise<{ id: string }> }) => {
   try {
     const { id } = await params;
-    const project = await getProjectServer(id);
+    const project =
+      (await getProjectByRouteIdCached(id))?.project ?? (await getProjectServer(id));
 
     if (!project) {
       return NextResponse.json(
@@ -93,6 +100,7 @@ export const PUT = withActivityLog('next_api.projects.id.PUT', async (request: N
       technologies: technologies || [],
       categories: categories || [],
     });
+    revalidateTag(HOME_PROJECTS_CACHE_TAG, 'max');
 
     return NextResponse.json({ message: 'Project updated successfully' });
   } catch (error) {
@@ -132,6 +140,7 @@ export const DELETE = withActivityLog('next_api.projects.id.DELETE', async (requ
     }
 
     await docRef.delete();
+    revalidateTag(HOME_PROJECTS_CACHE_TAG, 'max');
 
     return NextResponse.json({ message: 'Project deleted successfully' });
   } catch (error) {

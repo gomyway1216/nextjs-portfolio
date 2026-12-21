@@ -34,7 +34,7 @@ TopicSuggestionType,
 UpdateLearningPath,
 UserStudyProgress
 } from '@/types/study';
-import { useCallback,useEffect,useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 // ============================================================================
 // CATEGORIES HOOK
@@ -222,22 +222,30 @@ export function useTopicSuggestions() {
 // ============================================================================
 
 export function useStudyArticles(initialOptions?: {
+  enabled?: boolean;
   categoryId?: string;
   topicId?: string;
   status?: string;  // 'all' to show all statuses (for admin), or specific status
   language?: string;
   search?: string;  // Search query for backend filtering
   difficulty?: string;  // Difficulty filter
+  fromDate?: string;
+  toDate?: string;
   orderBy?: string;
   orderDir?: 'asc' | 'desc';
   readStatus?: 'all' | 'unread' | 'read';  // Filter by read status
   userId?: string;  // User ID for read status filtering
 }) {
+  const enabled = initialOptions?.enabled !== false;
+  const viewerKey = initialOptions?.userId ?? 'anonymous';
+  const [resultViewer, setResultViewer] = useState<string | null>(null);
+  const emptyResult = useRef({ articles: [] as StudyArticle[], readArticleIds: new Set<string>() });
   const [articles, setArticles] = useState<StudyArticle[]>([]);
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
   const [readArticleIds, setReadArticleIds] = useState<Set<string>>(new Set());
+  const requestSequence = useRef(0);
   // Track current filters for load more
   const [currentFilters, setCurrentFilters] = useState<{
     categoryId?: string;
@@ -246,6 +254,8 @@ export function useStudyArticles(initialOptions?: {
     language?: string;
     search?: string;
     difficulty?: string;
+    fromDate?: string;
+    toDate?: string;
     orderBy?: string;
     orderDir?: 'asc' | 'desc';
     readStatus?: 'all' | 'unread' | 'read';
@@ -261,6 +271,8 @@ export function useStudyArticles(initialOptions?: {
         language?: string;
         search?: string;  // Search query for backend filtering
         difficulty?: string;  // Difficulty filter
+        fromDate?: string;
+        toDate?: string;
         orderBy?: string;
         orderDir?: 'asc' | 'desc';
         limit?: number;
@@ -271,6 +283,8 @@ export function useStudyArticles(initialOptions?: {
         userId?: string;
       } = {}
     ) => {
+      if (!enabled) return;
+      const sequence = ++requestSequence.current;
       try {
         setLoading(true);
         setError(null);
@@ -282,6 +296,8 @@ export function useStudyArticles(initialOptions?: {
           language: options.language || initialOptions?.language,
           search: options.search ?? initialOptions?.search,
           difficulty: options.difficulty ?? initialOptions?.difficulty,
+          fromDate: options.fromDate ?? initialOptions?.fromDate,
+          toDate: options.toDate ?? initialOptions?.toDate,
           orderBy: options.orderBy || initialOptions?.orderBy || 'createdAt',
           orderDir: options.orderDir || initialOptions?.orderDir || 'desc',
           readStatus: options.readStatus ?? initialOptions?.readStatus,
@@ -300,6 +316,8 @@ export function useStudyArticles(initialOptions?: {
           listView: options.listView !== false,  // Default to true for optimized list loading
         });
 
+        if (sequence !== requestSequence.current) return;
+
         if (options.append) {
           setArticles((prev) => [...prev, ...data.articles]);
         } else {
@@ -308,20 +326,28 @@ export function useStudyArticles(initialOptions?: {
         setHasMore(data.hasMore);
 
         // Update read article IDs from backend
-        if (data.readArticleIds) {
-          setReadArticleIds(new Set(data.readArticleIds));
-        }
+        setReadArticleIds(new Set(data.readArticleIds ?? []));
       } catch (err) {
-        setError(err instanceof Error ? err : new Error('Failed to fetch articles'));
+        if (sequence === requestSequence.current) {
+          setError(err instanceof Error ? err : new Error('Failed to fetch articles'));
+          if (!options.append) {
+            setArticles([]);
+            setHasMore(false);
+            setReadArticleIds(new Set());
+          }
+        }
       } finally {
-        setLoading(false);
+        if (sequence === requestSequence.current) {
+          setResultViewer(viewerKey);
+          setLoading(false);
+        }
       }
     },
-    [initialOptions?.categoryId, initialOptions?.topicId, initialOptions?.status, initialOptions?.language, initialOptions?.search, initialOptions?.difficulty, initialOptions?.orderBy, initialOptions?.orderDir, initialOptions?.readStatus, initialOptions?.userId]
+    [enabled, viewerKey, initialOptions?.categoryId, initialOptions?.topicId, initialOptions?.status, initialOptions?.language, initialOptions?.search, initialOptions?.difficulty, initialOptions?.fromDate, initialOptions?.toDate, initialOptions?.orderBy, initialOptions?.orderDir, initialOptions?.readStatus, initialOptions?.userId]
   );
 
   const loadMore = useCallback(async () => {
-    if (!hasMore || loading || articles.length === 0) return;
+    if (!enabled || resultViewer !== viewerKey || !hasMore || loading || articles.length === 0) return;
     const lastId = articles[articles.length - 1].id;
     // Use saved filters when loading more to maintain consistency
     await fetchArticles({
@@ -329,25 +355,30 @@ export function useStudyArticles(initialOptions?: {
       lastId,
       append: true,
     });
-  }, [hasMore, loading, articles, fetchArticles, currentFilters]);
+  }, [enabled, resultViewer, viewerKey, hasMore, loading, articles, fetchArticles, currentFilters]);
 
   useEffect(() => {
     fetchArticles();
+    return () => { ++requestSequence.current; };
   }, [fetchArticles]);
+
+  // Hide a previous viewer's result immediately, before the effect starts the
+  // next request. Pending/failed reads must not masquerade as a successful zero.
+  const canShowResult = enabled && resultViewer === viewerKey;
 
   // Helper function to check if an article is read
   const isArticleRead = useCallback((articleId: string) => {
-    return readArticleIds.has(articleId);
-  }, [readArticleIds]);
+    return canShowResult && readArticleIds.has(articleId);
+  }, [canShowResult, readArticleIds]);
 
   return {
-    articles,
-    hasMore,
-    loading,
-    error,
+    articles: canShowResult ? articles : emptyResult.current.articles,
+    hasMore: canShowResult && hasMore,
+    loading: !canShowResult || loading,
+    error: canShowResult ? error : null,
     fetchArticles,
     loadMore,
-    readArticleIds,
+    readArticleIds: canShowResult ? readArticleIds : emptyResult.current.readArticleIds,
     isArticleRead,
   };
 }
@@ -394,11 +425,33 @@ export function useArticleCounts(userId: string | undefined) {
 // SINGLE ARTICLE HOOK
 // ============================================================================
 
-export function useStudyArticle(articleId: string | null) {
+interface StudyArticleAccessContext {
+  ready?: boolean;
+  userId?: string | null;
+  isAdmin?: boolean;
+  forEdit?: boolean;
+}
+
+export function useStudyArticle(
+  articleId: string | null,
+  accessContext: StudyArticleAccessContext = {},
+) {
+  const {
+    ready = true,
+    userId = null,
+    isAdmin = false,
+    forEdit = false,
+  } = accessContext;
   const [article, setArticle] = useState<StudyArticle | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
+  const requestSequenceRef = useRef(0);
+  const latestRequestRef = useRef<string | null>(null);
+  const viewerKey = `${userId ?? 'anonymous'}:${isAdmin ? 'admin' : 'reader'}:${forEdit ? 'edit' : 'read'}`;
 
+  // Authentication can settle after a direct page load. Include the viewer
+  // identity and admin decision so a request that initially ran anonymously
+  // is retried with the Firebase ID token once the signed-in viewer resolves.
   const fetchArticle = useCallback(async () => {
     if (!articleId) {
       setArticle(null);
@@ -406,17 +459,25 @@ export function useStudyArticle(articleId: string | null) {
       return;
     }
 
+    if (!ready) return;
+
+    const requestId = `${viewerKey}:${++requestSequenceRef.current}`;
+    latestRequestRef.current = requestId;
     try {
       setLoading(true);
       setError(null);
-      const data = await studyService.getArticle(articleId);
+      const data = await studyService.getArticle(articleId, { forEdit });
+      if (requestId !== latestRequestRef.current) return;
       setArticle(data);
     } catch (err) {
+      if (requestId !== latestRequestRef.current) return;
       setError(err instanceof Error ? err : new Error('Failed to fetch article'));
     } finally {
-      setLoading(false);
+      if (requestId === latestRequestRef.current) {
+        setLoading(false);
+      }
     }
-  }, [articleId]);
+  }, [articleId, ready, viewerKey, forEdit]);
 
   useEffect(() => {
     fetchArticle();
@@ -488,7 +549,10 @@ export function useArticleNotes(articleId: string | null) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
 
+  const requestSequence = useRef(0);
+
   const fetchNotes = useCallback(async () => {
+    const sequence = ++requestSequence.current;
     if (!articleId) {
       setNotes([]);
       setLoading(false);
@@ -499,11 +563,11 @@ export function useArticleNotes(articleId: string | null) {
       setLoading(true);
       setError(null);
       const data = await studyService.getArticleNotes(articleId);
-      setNotes(data);
+      if (sequence === requestSequence.current) setNotes(data);
     } catch (err) {
-      setError(err instanceof Error ? err : new Error('Failed to fetch notes'));
+      if (sequence === requestSequence.current) setError(err instanceof Error ? err : new Error('Failed to fetch notes'));
     } finally {
-      setLoading(false);
+      if (sequence === requestSequence.current) setLoading(false);
     }
   }, [articleId]);
 
@@ -534,6 +598,7 @@ export function useArticleNotes(articleId: string | null) {
 
   useEffect(() => {
     fetchNotes();
+    return () => { ++requestSequence.current; };
   }, [fetchNotes]);
 
   return {
@@ -557,7 +622,10 @@ export function useArticleChat(articleId: string | null) {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<Error | null>(null);
 
+  const requestSequence = useRef(0);
+
   const fetchChat = useCallback(async () => {
+    const sequence = ++requestSequence.current;
     if (!articleId) {
       setChat(null);
       setLoading(false);
@@ -568,11 +636,11 @@ export function useArticleChat(articleId: string | null) {
       setLoading(true);
       setError(null);
       const data = await studyService.getArticleChat(articleId);
-      setChat(data);
+      if (sequence === requestSequence.current) setChat(data);
     } catch (err) {
-      setError(err instanceof Error ? err : new Error('Failed to fetch chat'));
+      if (sequence === requestSequence.current) setError(err instanceof Error ? err : new Error('Failed to fetch chat'));
     } finally {
-      setLoading(false);
+      if (sequence === requestSequence.current) setLoading(false);
     }
   }, [articleId]);
 
@@ -646,6 +714,7 @@ export function useArticleChat(articleId: string | null) {
 
   useEffect(() => {
     fetchChat();
+    return () => { ++requestSequence.current; };
   }, [fetchChat]);
 
   return {
@@ -804,9 +873,10 @@ export function useQuizAttempts(quizId?: string) {
 // SCHEDULES HOOK
 // ============================================================================
 
-export function useStudySchedules() {
+export function useStudySchedules(options: { autoFetch?: boolean } = {}) {
+  const autoFetch = options.autoFetch ?? true;
   const [schedules, setSchedules] = useState<ArticleSchedule[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(autoFetch);
   const [error, setError] = useState<Error | null>(null);
 
   const fetchSchedules = useCallback(async () => {
@@ -858,8 +928,10 @@ export function useStudySchedules() {
   }, []);
 
   useEffect(() => {
-    fetchSchedules();
-  }, [fetchSchedules]);
+    if (autoFetch) {
+      void fetchSchedules();
+    }
+  }, [autoFetch, fetchSchedules]);
 
   return {
     schedules,
@@ -988,9 +1060,10 @@ const DEFAULT_STUDY_CONFIG: StudyConfig = {
   updatedAt: new Date().toISOString(),
 };
 
-export function useStudyConfig() {
+export function useStudyConfig(options: { autoFetch?: boolean } = {}) {
+  const autoFetch = options.autoFetch ?? true;
   const [config, setConfig] = useState<StudyConfig>(DEFAULT_STUDY_CONFIG);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(autoFetch);
   const [error, setError] = useState<Error | null>(null);
 
   const fetchConfig = useCallback(async () => {
@@ -1038,8 +1111,10 @@ export function useStudyConfig() {
   );
 
   useEffect(() => {
-    fetchConfig();
-  }, [fetchConfig]);
+    if (autoFetch) {
+      void fetchConfig();
+    }
+  }, [autoFetch, fetchConfig]);
 
   return {
     config,
@@ -1331,7 +1406,8 @@ export function useFlashcards(params?: {
   deckId?: string;
   categoryId?: string;
   dueOnly?: boolean;
-}) {
+}, options: { enabled?: boolean } = {}) {
+  const enabled = options.enabled ?? true;
   const [flashcards, setFlashcards] = useState<Flashcard[]>([]);
   const [decks, setDecks] = useState<FlashcardDeck[]>([]);
   const [loading, setLoading] = useState(true);
@@ -1413,9 +1489,13 @@ export function useFlashcards(params?: {
   }, []);
 
   useEffect(() => {
+    if (!enabled) {
+      return;
+    }
+
     fetchFlashcards();
     fetchDecks();
-  }, [fetchFlashcards, fetchDecks]);
+  }, [enabled, fetchFlashcards, fetchDecks]);
 
   return {
     flashcards,

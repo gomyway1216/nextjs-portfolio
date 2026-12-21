@@ -1,6 +1,10 @@
 'use client';
 
-import ArticleLearningIntegration from '@/components/study/ArticleLearningIntegration';
+import ArticleLearningIntegration from '@/components/study/SaveArticleLearning';
+import ArticleFeedback from '@/components/study/ArticleFeedback';
+import ArticleDiscovery from '@/components/study/ArticleDiscovery';
+import StudyCodeBlock from '@/components/study/StudyCodeBlock';
+import { learningExperience } from '@/lib/learningExperience';
 import AudioPlayer from '@/components/study/AudioPlayer';
 import {
 useArticleChat,
@@ -9,7 +13,6 @@ useArticleReadHistory,
 useStudyArticle,
 useStudyCategories,
 useStudyQuizzes,
-useStudyTopics,
 } from '@/hooks/useStudy';
 import { useAuth } from '@/providers/AuthProvider';
 import { markArticleAsRead } from '@/services/studyService';
@@ -38,6 +41,7 @@ import React,{ Suspense,useEffect,useState } from 'react';
 import Prism from 'prismjs';
 import 'prismjs/components/prism-bash';
 import 'prismjs/components/prism-go';
+import 'prismjs/components/prism-http';
 import 'prismjs/components/prism-java';
 import 'prismjs/components/prism-javascript';
 import 'prismjs/components/prism-json';
@@ -48,9 +52,33 @@ import 'prismjs/components/prism-typescript';
 import 'prismjs/components/prism-yaml';
 import 'prismjs/themes/prism-tomorrow.css';
 
+import { formatArticleMetadataDate, getArticleGenerationDetail } from '@/lib/studyArticleMetadata';
+
+// Both article and chat bodies can contain either Markdown fence style.
+function readCodeFence(lines: string[], start: number) {
+  const opening = /^( {0,3})(`{3,}|~{3,})(.*)$/.exec(lines[start]);
+  if (!opening) return null;
+  const [, indent, fence, info] = opening;
+  if (fence[0] === '`' && info.includes('`')) return null;
+
+  const codeLines: string[] = [];
+  let next = start + 1;
+  for (; next < lines.length; next++) {
+    const closing = /^ {0,3}(`{3,}|~{3,})[ \t]*$/.exec(lines[next]);
+    if (closing && closing[1][0] === fence[0] && closing[1].length >= fence.length) {
+      next++;
+      break;
+    }
+    // Remove only the opening fence's indentation; keep relative code indentation.
+    const spaces = Math.min(indent.length, /^ */.exec(lines[next])![0].length);
+    codeLines.push(lines[next].slice(spaces));
+  }
+  return { language: info.trim().split(/\s+/)[0], code: codeLines.join('\n'), next };
+}
+
 // Simple markdown renderer for chat messages
 function renderMarkdown(text: string): React.ReactNode {
-  const lines = text.split('\n');
+  const lines = text.split(/\r?\n/);
   const elements: React.ReactNode[] = [];
   let i = 0;
   let keyCounter = 0;
@@ -59,21 +87,14 @@ function renderMarkdown(text: string): React.ReactNode {
     const line = lines[i];
     const key = keyCounter++;
 
-    // Code block (```)
-    if (line.trim().startsWith('```')) {
-      const lang = line.trim().slice(3);
-      const codeLines: string[] = [];
-      i++;
-      while (i < lines.length && !lines[i].trim().startsWith('```')) {
-        codeLines.push(lines[i]);
-        i++;
-      }
+    const codeBlock = readCodeFence(lines, i);
+    if (codeBlock) {
       elements.push(
         <pre key={key} style={{ backgroundColor: '#1f2937', color: '#e5e7eb', padding: '12px', borderRadius: '8px', overflow: 'auto', margin: '12px 0', fontSize: '13px' }}>
-          <code className={lang ? `language-${lang}` : undefined}>{codeLines.join('\n')}</code>
+          <code className={codeBlock.language ? `language-${codeBlock.language}` : undefined}>{codeBlock.code}</code>
         </pre>
       );
-      i++;
+      i = codeBlock.next;
       continue;
     }
 
@@ -242,7 +263,7 @@ function renderInlineMarkdown(text: string): React.ReactNode {
 function renderArticleMarkdown(text: string): React.ReactNode {
   if (!text) return null;
 
-  const lines = text.split('\n');
+  const lines = text.split(/\r?\n/);
   const elements: React.ReactNode[] = [];
   let i = 0;
   let keyCounter = 0;
@@ -251,21 +272,12 @@ function renderArticleMarkdown(text: string): React.ReactNode {
     const line = lines[i];
     const key = keyCounter++;
 
-    // Code block (```)
-    if (line.trim().startsWith('```')) {
-      const lang = line.trim().slice(3);
-      const codeLines: string[] = [];
-      i++;
-      while (i < lines.length && !lines[i].trim().startsWith('```')) {
-        codeLines.push(lines[i]);
-        i++;
-      }
+    const codeBlock = readCodeFence(lines, i);
+    if (codeBlock) {
       elements.push(
-        <pre key={key} style={{ backgroundColor: '#1f2937', color: '#e5e7eb', padding: '16px', borderRadius: '8px', overflow: 'auto', margin: '16px 0', fontSize: '13px' }}>
-          <code className={lang ? `language-${lang}` : undefined}>{codeLines.join('\n')}</code>
-        </pre>
+        <StudyCodeBlock key={key} language={codeBlock.language} code={codeBlock.code} />
       );
-      i++;
+      i = codeBlock.next;
       continue;
     }
 
@@ -395,7 +407,7 @@ function StudyArticlePageInner() {
   const params = useParams();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { currentUser } = useAuth();
+  const { currentUser, isAdmin, loading: authLoading } = useAuth();
   const articleId = Array.isArray(params.id) ? params.id[0] : params.id || '';
 
   // Get initial tab from URL query parameter
@@ -420,19 +432,21 @@ function StudyArticlePageInner() {
   const [isGeneratingSummary, setIsGeneratingSummary] = useState(false);
 
   // Data hooks
-  const { article, loading: articleLoading, error: articleError } = useStudyArticle(articleId);
-  const { notes, createNote, updateNote, deleteNote, loading: notesLoading } = useArticleNotes(articleId);
-  const { chat, sendMessage, generateSummary, loading: _chatLoading } = useArticleChat(articleId);
+  const { article, loading: articleLoading, error: articleError } = useStudyArticle(articleId, {
+    ready: !authLoading,
+    userId: currentUser?.uid ?? null,
+    isAdmin,
+  });
+  const { notes, createNote, updateNote, deleteNote, loading: notesLoading } = useArticleNotes(currentUser && activeTab === 'notes' ? articleId : null);
+  const { chat, sendMessage, generateSummary, loading: chatLoading } = useArticleChat(currentUser && activeTab === 'chat' ? articleId : null);
   const { categories } = useStudyCategories();
-  const { topics } = useStudyTopics();
   const { quizzes } = useStudyQuizzes({ articleId });
 
   // Admin read history hook
-  const { isRead, markAsRead, unmarkAsRead } = useArticleReadHistory();
+  const { isRead, markAsRead, unmarkAsRead } = useArticleReadHistory(!!currentUser);
 
   // Get category and topic info
   const category = categories.find((c) => c.id === article?.categoryId);
-  const _topic = topics.find((t) => t.id === article?.topicId);
 
   // Syntax highlighting
   useEffect(() => {
@@ -487,7 +501,7 @@ function StudyArticlePageInner() {
   };
 
   const handleSendChat = async () => {
-    if (!chatInput.trim() || isSendingChat) return;
+    if (!chatInput.trim() || isSendingChat || chatLoading) return;
     setIsSendingChat(true);
     try {
       await sendMessage(chatInput);
@@ -651,6 +665,12 @@ function StudyArticlePageInner() {
   }
 
   const diffStyle = getDifficultyStyle(article.difficulty);
+  const generationDetail = getArticleGenerationDetail(article.aiModel);
+  const providerLabel = article.aiProvider === 'chatgpt'
+    ? 'ChatGPT'
+    : article.aiProvider === 'claude'
+      ? 'Claude'
+      : article.aiProvider;
 
   const SidebarContent = () => (
     <>
@@ -704,25 +724,17 @@ function StudyArticlePageInner() {
         <h3 style={{ fontWeight: '600', color: '#111827', marginBottom: '12px', fontSize: '14px' }}>Article Info</h3>
         <dl style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
           {[
-            { label: 'AI Provider', value: article.aiProvider },
-            { label: 'Model', value: article.aiModel },
+            { label: 'AI Provider', value: providerLabel },
+            generationDetail,
+            { label: 'Created', value: formatArticleMetadataDate(article.createdAt) },
             { label: 'Published', value: article.publishedAt
-              ? new Date(typeof article.publishedAt === 'object' && '_seconds' in article.publishedAt
-                  ? (article.publishedAt as { _seconds: number })._seconds * 1000
-                  : article.publishedAt
-                ).toLocaleString(undefined, {
-                  year: 'numeric',
-                  month: 'short',
-                  day: 'numeric',
-                  hour: '2-digit',
-                  minute: '2-digit'
-                })
+              ? formatArticleMetadataDate(article.publishedAt)
               : 'Not published' },
-            { label: 'Views', value: article.viewCount.toString() },
+            { label: 'Views', value: article.publishedAt ? article.viewCount.toString() : '—' },
           ].map((item) => (
             <div key={item.label} style={{ display: 'flex', justifyContent: 'space-between' }}>
               <dt style={{ color: '#6b7280', fontSize: '13px' }}>{item.label}</dt>
-              <dd style={{ color: '#374151', fontSize: '13px', textTransform: 'capitalize' }}>{item.value}</dd>
+              <dd style={{ color: '#374151', fontSize: '13px' }}>{item.value}</dd>
             </div>
           ))}
         </dl>
@@ -857,9 +869,9 @@ function StudyArticlePageInner() {
             <MessageSquare size={16} />
             Ask Question
           </button>
-          {currentUser && (
+          {currentUser && isAdmin && (
             <button
-              onClick={() => router.push(`/study/articles/${articleId}/edit`)}
+              onClick={() => router.push(`/study/articles/${encodeURIComponent(articleId)}/edit`)}
               style={{
                 display: 'flex',
                 alignItems: 'center',
@@ -894,7 +906,7 @@ function StudyArticlePageInner() {
             <GraduationCap size={16} style={{ color: '#9333ea' }} />
             Learning Hub
           </h3>
-          <ArticleLearningIntegration article={article} />
+          <a href="/study/learning" className="text-sm underline">Open Learning Library</a>
         </div>
       )}
     </>
@@ -1125,8 +1137,9 @@ function StudyArticlePageInner() {
                     {/* Audio player */}
                     {article.audio && <AudioPlayer audio={article.audio} />}
 
-                    {/* Summary */}
-                    <div style={{
+                    <ArticleDiscovery key={article.id} article={article} />
+                    {/* Preserve the original summary for legacy articles without a discovery entry. */}
+                    {!learningExperience(article.learningExperience) && <div style={{
                       backgroundColor: '#f0fdf4',
                       border: '1px solid #bbf7d0',
                       borderRadius: '8px',
@@ -1137,7 +1150,7 @@ function StudyArticlePageInner() {
                         Summary
                       </h3>
                       <p style={{ color: '#15803d', lineHeight: 1.7, fontSize: '14px' }}>{article.summary}</p>
-                    </div>
+                    </div>}
 
                     {/* Introduction */}
                     <section id="introduction" style={{ marginBottom: '40px' }}>
@@ -1331,6 +1344,11 @@ function StudyArticlePageInner() {
                         ))}
                       </div>
                     )}
+
+                    {isAdmin && <>
+                      <ArticleFeedback articleId={articleId} />
+                      <div id="learning-follow-up" className="mt-8 scroll-mt-24"><ArticleLearningIntegration article={article} /></div>
+                    </>}
                   </article>
                 )}
 
@@ -1356,7 +1374,7 @@ function StudyArticlePageInner() {
                       display: 'flex',
                       flexDirection: 'column',
                     }}>
-                      {!chat?.messages || chat.messages.length === 0 ? (
+                      {chatLoading ? <Loader2 className="animate-spin" aria-label="Loading chat" /> : !chat?.messages || chat.messages.length === 0 ? (
                         <div style={{
                           flex: 1,
                           display: 'flex',
@@ -1465,7 +1483,7 @@ function StudyArticlePageInner() {
                             }, 50);
                           }}
                           placeholder="Ask a question..."
-                          disabled={isSendingChat}
+                          disabled={isSendingChat || chatLoading}
                           rows={1}
                           style={{
                             width: '100%',
@@ -1491,7 +1509,7 @@ function StudyArticlePageInner() {
                         />
                         <button
                           onClick={handleSendChat}
-                          disabled={isSendingChat || !chatInput.trim()}
+                          disabled={isSendingChat || chatLoading || !chatInput.trim()}
                           style={{
                             position: 'absolute',
                             right: '6px',
@@ -1505,8 +1523,8 @@ function StudyArticlePageInner() {
                             backgroundColor: '#10a37f',
                             color: '#ffffff',
                             border: 'none',
-                            cursor: isSendingChat || !chatInput.trim() ? 'not-allowed' : 'pointer',
-                            opacity: isSendingChat || !chatInput.trim() ? 0.5 : 1,
+                            cursor: isSendingChat || chatLoading || !chatInput.trim() ? 'not-allowed' : 'pointer',
+                            opacity: isSendingChat || chatLoading || !chatInput.trim() ? 0.5 : 1,
                           }}
                         >
                           {isSendingChat ? (
@@ -1569,7 +1587,7 @@ function StudyArticlePageInner() {
                     </div>
 
                     {/* Notes List */}
-                    {notes.length === 0 ? (
+                    {notesLoading ? <Loader2 className="animate-spin" aria-label="Loading notes" /> : notes.length === 0 ? (
                       <div style={{ textAlign: 'center', padding: '48px 16px' }}>
                         <StickyNote size={40} color="#d1d5db" style={{ marginBottom: '12px' }} />
                         <p style={{ color: '#6b7280', fontSize: '14px' }}>No notes yet. Start taking notes as you read!</p>

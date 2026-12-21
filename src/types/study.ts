@@ -218,6 +218,8 @@ export interface ArticleAudio {
 }
 
 export interface StudyArticle {
+  learningExperience?: import('@/lib/learningExperience').LearningExperience;
+  learningPlay?: import('@/lib/learningPlay').LearningPlay;
   id: string;
   topicId: string;
   categoryId: string;
@@ -286,8 +288,11 @@ export interface QuizQuestion {
   expectedCodeAnswer?: string;
   testCases?: { input: string; expectedOutput: string }[];
 
-  // For matching
+  // For matching. Public quiz responses send matchingLeft + matchingRight
+  // (right side shuffled, no pairing); older responses send matchingPairs.
   matchingPairs?: MatchingPair[];
+  matchingLeft?: string[];
+  matchingRight?: string[];
 
   // For ordering
   correctOrder?: string[];
@@ -343,6 +348,14 @@ export interface QuestionFeedback {
   feedback: string;
   aiAssessment?: string; // For free-form questions
   correctAnswer?: string;
+  matchingResults?: MatchingResult[]; // For matching: one entry per left item
+}
+
+export interface MatchingResult {
+  left: string;
+  selected: string; // '' when left unanswered
+  correct: string;
+  isCorrect: boolean;
 }
 
 // ============================================================================

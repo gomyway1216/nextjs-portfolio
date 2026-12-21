@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getFirestore, getServerTimestamp } from '@/lib/firebase-admin';
 import { withActivityLog } from '@/app/api/_lib/withActivityLog';
+import { checkShareAccess } from '@/app/api/_lib/shareAccess';
 import {
   KAIMONO_LISTS_COLLECTION,
   KAIMONO_FREQUENT_ITEMS_COLLECTION,
@@ -27,6 +28,8 @@ export const PATCH = withActivityLog('next_api.kaimono.lists.listId.items.itemId
     }
 
     const listData = listDoc.data()!;
+    const access = await checkShareAccess(request, { id: listDoc.id, data: listData }, user);
+    if (!access.ok) return access.response;
     const items: ShoppingItem[] = listData.items || [];
     const itemIndex = items.findIndex((item) => item.id === itemId);
 

@@ -9,12 +9,16 @@ import { GameTopBar, InfoModal, GameStats, DifficultySelector } from '../common'
 import type { Difficulty, DifficultyOption } from '../common';
 import { useGameLanguage } from '../contexts/GameLanguageContext';
 import { applyAction, createInitialDoubtState } from './gameLogic';
+import { applyTrackedAction, createTrackedGame, type TrackedDoubtGame } from './claimHistory';
+import { BluffReport } from './BluffReport';
 import { decideDoubtAIDecision, type DoubtDifficulty } from './DoubtAI';
 import { rankToLabel } from './types';
 import type { Card } from './types';
 import type { DoubtAction, DoubtLogEntry, DoubtNetworkState } from './multiplayerTypes';
 import { CardBack, PlayingCard, PlayingCardStyles } from './PlayingCard';
-import { getDoubtStrings } from './i18n';
+import { formatDoubtLog, getDoubtStrings, isDefaultYouName } from './i18n';
+import screenStyles from './DoubtScreen.module.css';
+import { usePageTop } from './usePageTop';
 
 interface DoubtVsAIProps {
   onBackToMenu: () => void;
@@ -89,7 +93,10 @@ export function DoubtVsAI({ onBackToMenu }: DoubtVsAIProps) {
 
   const [humanId] = useState(() => createLocalId('human'));
   const [players, setPlayers] = useState<Record<string, LocalPlayerMeta>>({});
-  const [gameState, setGameState] = useState<DoubtNetworkState | null>(null);
+  // The rules state plus the real cards behind every claim (for the post-game report).
+  const [game, setGame] = useState<TrackedDoubtGame | null>(null);
+  const gameState = game?.state ?? null;
+  usePageTop(gameState ? 'table' : 'setup');
 
   const aiTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const revealTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -149,7 +156,7 @@ export function DoubtVsAI({ onBackToMenu }: DoubtVsAIProps) {
     setDraggingCardId(null);
     setLocalError(null);
     setRevealPile(null);
-    setGameState(null);
+    setGame(null);
     setPlayers({});
     clearTimers();
     onBackToMenu();
@@ -173,7 +180,7 @@ export function DoubtVsAI({ onBackToMenu }: DoubtVsAIProps) {
     aiIds.forEach((id, idx) => { nextPlayers[id] = { name: `AI ${idx + 1}`, isAI: true, difficulty: tier }; });
 
     setPlayers(nextPlayers);
-    setGameState(initial);
+    setGame(createTrackedGame(initial));
     setSelectedCardIds([]);
     setDraggingCardId(null);
   }, [aiCount, playerName, difficulty, humanId, clearTimers, t.yourNamePlaceholder]);
@@ -207,15 +214,13 @@ export function DoubtVsAI({ onBackToMenu }: DoubtVsAIProps) {
     setSelectedCardIds([]);
     setDraggingCardId(null);
 
-    setGameState((prev) => {
-      if (!prev) return prev;
-      const result = applyAction(prev, action);
-      if (!result.ok) {
-        setLocalError(t.errorGeneric);
-        return prev;
-      }
-      return result.state;
-    });
+    if (!game) return;
+    const result = applyTrackedAction(game, action);
+    if (!result.ok) {
+      setLocalError(t.errorGeneric);
+      return;
+    }
+    setGame(result.game);
   };
 
   const acceptClaim = () => {
@@ -230,15 +235,13 @@ export function DoubtVsAI({ onBackToMenu }: DoubtVsAIProps) {
       timestamp: Date.now(),
     };
 
-    setGameState((prev) => {
-      if (!prev) return prev;
-      const result = applyAction(prev, action);
-      if (!result.ok) {
-        setLocalError(t.errorGeneric);
-        return prev;
-      }
-      return result.state;
-    });
+    if (!game) return;
+    const result = applyTrackedAction(game, action);
+    if (!result.ok) {
+      setLocalError(t.errorGeneric);
+      return;
+    }
+    setGame(result.game);
   };
 
   // Reveal the challenged cards briefly before the pile is swept up.
@@ -272,15 +275,13 @@ export function DoubtVsAI({ onBackToMenu }: DoubtVsAIProps) {
       timestamp: Date.now(),
     };
 
-    setGameState((prev) => {
-      if (!prev) return prev;
-      const result = applyAction(prev, action);
-      if (!result.ok) {
-        setLocalError(t.errorGeneric);
-        return prev;
-      }
-      return result.state;
-    });
+    if (!game) return;
+    const result = applyTrackedAction(game, action);
+    if (!result.ok) {
+      setLocalError(t.errorGeneric);
+      return;
+    }
+    setGame(result.game);
   };
 
   // AI turn processing
@@ -295,9 +296,11 @@ export function DoubtVsAI({ onBackToMenu }: DoubtVsAIProps) {
 
     aiTimeoutRef.current = setTimeout(() => {
       aiTimeoutRef.current = null;
-      setGameState((prev) => {
-        if (!prev || prev.finished) return prev;
-        if (prev.currentTurnPlayerId !== currentPlayerId) return prev;
+      setGame((tracked) => {
+        if (!tracked) return tracked;
+        const prev = tracked.state;
+        if (prev.finished) return tracked;
+        if (prev.currentTurnPlayerId !== currentPlayerId) return tracked;
 
         const decision = decideDoubtAIDecision(prev, currentPlayerId, currentMeta.difficulty);
 
@@ -328,9 +331,9 @@ export function DoubtVsAI({ onBackToMenu }: DoubtVsAIProps) {
             timestamp: Date.now(),
           };
 
-        const result = applyAction(prev, action);
-        if (!result.ok) return prev;
-        return result.state;
+        const result = applyTrackedAction(tracked, action);
+        if (!result.ok) return tracked;
+        return result.game;
       });
     }, 720);
 
@@ -387,6 +390,7 @@ export function DoubtVsAI({ onBackToMenu }: DoubtVsAIProps) {
       fontWeight: 700,
       fontFamily: 'monospace',
       letterSpacing: '0.08em',
+      whiteSpace: 'nowrap',
     }}>
       AI ×{Math.max(2, Math.min(5, aiCount))}
     </div>
@@ -450,23 +454,7 @@ export function DoubtVsAI({ onBackToMenu }: DoubtVsAIProps) {
   const logLines = useMemo(() => {
     if (!gameState) return [];
     const log: DoubtLogEntry[] = gameState.log ?? [];
-    return log.slice(-12).map((entry) => {
-      const name = playerNameOf(entry.playerId);
-      if (entry.type === 'play') {
-        return t.logPlayed(name, entry.count ?? 0, rankToLabel(entry.declaredRank ?? 1));
-      }
-      if (entry.type === 'accept') return t.logAccept(name);
-      if (entry.type === 'doubt') return t.logDoubt(name);
-      if (entry.type === 'resolve') {
-        if (typeof entry.claimTruth === 'boolean') {
-          const taker = entry.pileTakerId ? playerNameOf(entry.pileTakerId) : name;
-          return entry.claimTruth ? t.logTruth(taker) : t.logLie(taker);
-        }
-        return t.logFinished(name);
-      }
-      if (entry.type === 'finish') return t.logFinished(name);
-      return `${name}: ${entry.detail ?? entry.type}`;
-    });
+    return log.slice(-12).map((entry) => formatDoubtLog(t, entry, playerNameOf));
   }, [gameState, playerNameOf, t]);
 
   const panel = 'rgba(0, 0, 0, 0.92)';
@@ -474,25 +462,10 @@ export function DoubtVsAI({ onBackToMenu }: DoubtVsAIProps) {
   const borderColor = 'rgba(55, 65, 81, 1)';
 
   return (
-    <div style={{
-      position: 'fixed',
-      inset: 0,
-      display: 'flex',
-      flexDirection: 'column',
-      background: 'linear-gradient(to bottom, #0b1220, #000)',
-      overflow: 'hidden',
-      fontFamily: 'system-ui, -apple-system, sans-serif',
-    }}>
+    <div className={screenStyles.screen} style={{ background: 'linear-gradient(to bottom, #0b1220, #000)' }}>
       <GameTopBar stats={stats} onInfoClick={() => setShowInfo(true)} additionalContent={modeBadge} />
 
-      <div style={{
-        flex: 1,
-        paddingTop: '4rem',
-        paddingBottom: '1.25rem',
-        display: 'flex',
-        justifyContent: 'center',
-        overflow: 'auto',
-      }}>
+      <div className={screenStyles.area}>
         <div style={{ width: 'min(1100px, 100%)', padding: '1rem' }}>
           {!gameState && (
             <DifficultySelector
@@ -508,7 +481,7 @@ export function DoubtVsAI({ onBackToMenu }: DoubtVsAIProps) {
               kickerLabel={t.gameSetup}
               setupContent={(
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem', alignItems: 'flex-end' }}>
-                  <label style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', color: '#cbd5e1', fontSize: '0.85rem', fontWeight: 700 }}>
+                  <label style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', color: 'var(--games-route-muted, #9ca3af)', fontSize: '0.85rem', fontWeight: 700 }}>
                     {t.yourName}
                     <input
                       type="text"
@@ -528,7 +501,7 @@ export function DoubtVsAI({ onBackToMenu }: DoubtVsAIProps) {
                     />
                   </label>
 
-                  <label style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', color: '#cbd5e1', fontSize: '0.85rem', fontWeight: 700 }}>
+                  <label style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', color: 'var(--games-route-muted, #9ca3af)', fontSize: '0.85rem', fontWeight: 700 }}>
                     {t.aiPlayers}
                     <select
                       value={aiCount}
@@ -573,7 +546,7 @@ export function DoubtVsAI({ onBackToMenu }: DoubtVsAIProps) {
           )}
 
           {gameState && (
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '1rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '1rem' }}>
               <div style={{
                 background: panel,
                 border: '2px solid rgba(14, 165, 233, 0.35)',
@@ -582,7 +555,7 @@ export function DoubtVsAI({ onBackToMenu }: DoubtVsAIProps) {
               }}>
                 {/* Header: status + opponents */}
                 <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem' }}>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+                  <div data-testid="doubt-status" style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
                     <div style={{ color: '#fff', fontWeight: 900, fontSize: '1.1rem' }}>{t.title}</div>
                     <div style={{ color: '#9ca3af', fontSize: '0.85rem' }}>
                       {gameState.finished ? t.finished : isMyTurn ? t.yourTurn : t.turnOf(playerNameOf(gameState.currentTurnPlayerId))}
@@ -610,7 +583,7 @@ export function DoubtVsAI({ onBackToMenu }: DoubtVsAIProps) {
                       >
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
                           <span style={{ fontSize: '0.85rem', fontWeight: 800, color: p.isMe ? '#fbbf24' : '#e5e7eb' }}>
-                            {p.name}{p.isMe ? t.youSuffix : ''}
+                            {p.name}{p.isMe && !isDefaultYouName(p.name) ? t.youSuffix : ''}
                           </span>
                           {p.isTurn && <span aria-hidden style={{ fontSize: '0.7rem' }}>🎯</span>}
                         </div>
@@ -666,6 +639,16 @@ export function DoubtVsAI({ onBackToMenu }: DoubtVsAIProps) {
                         ))}
                     </div>
                   </div>
+                )}
+
+                {gameState.finished && game && (
+                  <BluffReport
+                    history={game.history}
+                    playerOrder={gameState.playerOrder}
+                    humanId={humanId}
+                    nameOf={playerNameOf}
+                    strings={t}
+                  />
                 )}
 
                 {/* Pile / table */}
@@ -871,12 +854,13 @@ export function DoubtVsAI({ onBackToMenu }: DoubtVsAIProps) {
                       {gameState.phase === 'play' ? t.truthHighlight(rankToLabel(requiredRank)) : t.noClaim}
                     </div>
                   </div>
-                  <div style={{
+                  <div data-testid="doubt-hand" style={{
                     marginTop: '0.75rem',
                     display: 'flex',
                     gap: '0.5rem',
-                    flexWrap: 'nowrap',
-                    overflowX: 'auto',
+                    // Wrapped: in one row the cards were squeezed to slivers on a phone (13 cards in 290px, and a
+                    // hand grows every time a pile is picked up).
+                    flexWrap: 'wrap',
                     paddingBottom: '0.5rem',
                   }}>
                     {myHand.length === 0

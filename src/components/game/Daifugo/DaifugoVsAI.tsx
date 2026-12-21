@@ -15,10 +15,12 @@ import {
   getNextPlayerId,
   sortHand,
 } from './gameLogic';
-import { daifugoErrorMessage, formatDaifugoLogCards } from './errorMessages';
+import { daifugoErrorMessage, formatDaifugoLogCards, formatDaifugoLogDetail } from './errorMessages';
 import { decideDaifugoAction } from './DaifugoAI';
 import type { DaifugoDifficulty } from './DaifugoAI';
-import { rankToLabel } from './types';
+import { getDaifugoHint } from './hint';
+import type { DaifugoHint } from './hint';
+import { cardToShortLabel, rankToLabel } from './types';
 import type { Card } from './types';
 import { PlayingCard, PlayingCardStyles } from './PlayingCard';
 import {
@@ -27,12 +29,20 @@ import {
 import type { DaifugoAction, DaifugoLogEntry, DaifugoNetworkState } from './multiplayerTypes';
 import { DaifugoTableView } from './DaifugoTableView';
 import type { DaifugoUITranslations } from '../constants/gameTranslations';
+import screenStyles from './DaifugoScreen.module.css';
+import { usePageTop } from './usePageTop';
 
 interface DaifugoVsAIProps {
   onBackToMenu: () => void;
 }
 
 type LocalPlayerMeta = { name: string; isAI: boolean };
+
+/**
+ * How far each card in the hand slides under its left neighbour. Every card carries the negative margin and the
+ * row is padded by the same amount, so the first card of each wrapped line starts at the row's left edge.
+ */
+const HAND_OVERLAP = '1.1rem';
 
 function createActionId(): string {
   return `act_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
@@ -132,10 +142,13 @@ export function DaifugoVsAI({ onBackToMenu }: DaifugoVsAIProps) {
   const [selectedGiveCardIds, setSelectedGiveCardIds] = useState<string[]>([]);
   const [selectedDiscardCardIds, setSelectedDiscardCardIds] = useState<string[]>([]);
   const [localError, setLocalError] = useState<string | null>(null);
+  // A hint only describes the position it was computed for.
+  const [hintState, setHintState] = useState<{ forState: DaifugoNetworkState; hint: DaifugoHint } | null>(null);
 
   const [humanId] = useState(() => createLocalId('human'));
   const [players, setPlayers] = useState<Record<string, LocalPlayerMeta>>({});
   const [gameState, setGameState] = useState<DaifugoNetworkState | null>(null);
+  usePageTop(gameState ? 'table' : 'setup');
 
   const aiTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -480,11 +493,37 @@ export function DaifugoVsAI({ onBackToMenu }: DaifugoVsAIProps) {
     setGameState(result.state);
   };
 
+  const activeHint = hintState && hintState.forState === gameState ? hintState.hint : null;
+
+  const handleHint = () => {
+    if (!gameState || !isMyTurn) return;
+    const hint = getDaifugoHint(gameState, humanId);
+    if (!hint) return;
+
+    setLocalError(null);
+    setHintState({ forState: gameState, hint });
+    if (hint.type === 'play') {
+      setSelectedCardIds(hint.cards.map(c => c.id));
+      setSelectedGiveCardIds(hint.giveCards.map(c => c.id));
+      setSelectedDiscardCardIds(hint.discardCards.map(c => c.id));
+    } else {
+      setSelectedCardIds([]);
+      setSelectedGiveCardIds([]);
+      setSelectedDiscardCardIds([]);
+    }
+  };
+
+  const hintStillSelected = activeHint?.type === 'play'
+    && activeHint.cards.length === effectiveSelectedCardIds.length
+    && activeHint.cards.every(c => effectiveSelectedCardIds.includes(c.id));
+
+  const hintCardsLabel = (cards: Card[]) => cards.map(cardToShortLabel).join(' ');
+
   const logLines = useMemo(() => {
     const log: DaifugoLogEntry[] = gameState?.log ?? [];
     return log.slice(-10).map((entry) => {
       const name = playerNameOf(entry.playerId);
-      if (entry.detail) return `${name}: ${entry.detail}`;
+      if (entry.detail) return `${name}: ${formatDaifugoLogDetail(translate, entry.detail)}`;
       if (entry.type === 'play' && entry.cardCount && entry.rankKey) {
         const cards = formatDaifugoLogCards(entry);
         const key = entry.playKind === 'straight' ? 'logStraight' : 'logPlayed';
@@ -527,6 +566,7 @@ export function DaifugoVsAI({ onBackToMenu }: DaifugoVsAIProps) {
       fontWeight: 700,
       fontFamily: 'monospace',
       letterSpacing: '0.08em',
+      whiteSpace: 'nowrap',
     }}>
       AI ×{Math.max(2, Math.min(5, aiCount))} · {difficultyOptions.find(o => o.value === difficulty)?.label}
     </div>
@@ -540,8 +580,7 @@ export function DaifugoVsAI({ onBackToMenu }: DaifugoVsAIProps) {
       <div
         key={card.id}
         style={{
-          marginLeft: idx > 0 ? '-1.1rem' : 0,
-          transition: 'margin 0.15s ease',
+          marginLeft: `-${HAND_OVERLAP}`,
           flex: '0 0 auto',
         }}
       >
@@ -561,25 +600,10 @@ export function DaifugoVsAI({ onBackToMenu }: DaifugoVsAIProps) {
   const pileCards = gameState?.pile?.cards ?? [];
 
   return (
-    <div style={{
-      position: 'fixed',
-      inset: 0,
-      display: 'flex',
-      flexDirection: 'column',
-      background: 'linear-gradient(to bottom, #111827, #000)',
-      overflow: 'hidden',
-      fontFamily: 'system-ui, -apple-system, sans-serif',
-    }}>
+    <div className={screenStyles.screen}>
       <GameTopBar stats={stats} onInfoClick={() => setShowInfo(true)} additionalContent={modeBadge} />
 
-      <div style={{
-        flex: 1,
-        paddingTop: '4rem',
-        paddingBottom: '1.25rem',
-        display: 'flex',
-        justifyContent: 'center',
-        overflow: 'auto',
-      }}>
+      <div data-testid="daifugo-game-area" className={screenStyles.area}>
         <div style={{ width: 'min(1100px, 100%)', padding: '1rem' }}>
           {!gameState && (
             <div style={{
@@ -721,7 +745,7 @@ export function DaifugoVsAI({ onBackToMenu }: DaifugoVsAIProps) {
           {gameState && (
             <div style={{
               display: 'grid',
-              gridTemplateColumns: '1fr',
+              gridTemplateColumns: 'minmax(0, 1fr)',
               gap: '1rem',
             }}>
               <div style={{
@@ -732,7 +756,7 @@ export function DaifugoVsAI({ onBackToMenu }: DaifugoVsAIProps) {
               }}>
                 {/* Header */}
                 <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem' }}>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                  <div data-testid="daifugo-status" style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
                       <div style={{ color: '#fff', fontWeight: 900, fontSize: '1.1rem' }}>{d.vsAI}</div>
                       <span style={{
@@ -826,7 +850,7 @@ export function DaifugoVsAI({ onBackToMenu }: DaifugoVsAIProps) {
                   translations={d}
                 />
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '1rem', marginTop: '1rem' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '1rem', marginTop: '1rem' }}>
                   {/* Controls */}
 	                  <div style={{
 	                    display: 'flex',
@@ -884,6 +908,23 @@ export function DaifugoVsAI({ onBackToMenu }: DaifugoVsAIProps) {
                         {d.clear}
                       </button>
 
+                      <button
+                        data-testid="daifugo-hint"
+                        onClick={handleHint}
+                        disabled={!isMyTurn}
+                        style={{
+                          padding: '0.6rem 1.25rem',
+                          borderRadius: '0.75rem',
+                          border: '1px solid rgba(55, 65, 81, 1)',
+                          backgroundColor: isMyTurn ? '#7c3aed' : '#374151',
+                          color: '#fff',
+                          fontWeight: 900,
+                          cursor: isMyTurn ? 'pointer' : 'not-allowed',
+                        }}
+                      >
+                        {translate('games.daifugo.ui.hint.button')}
+                      </button>
+
                       {/* Show why play is disabled */}
                       {!canPlaySelected.ok && canPlaySelected.error && effectiveSelectedCardIds.length > 0 && (
                         <div style={{
@@ -914,6 +955,7 @@ export function DaifugoVsAI({ onBackToMenu }: DaifugoVsAIProps) {
                         </button>
                       )}
                       <button
+                        data-testid="daifugo-new-game"
                         onClick={resetToSetup}
                         style={{
                           padding: '0.6rem 1.25rem',
@@ -949,6 +991,40 @@ export function DaifugoVsAI({ onBackToMenu }: DaifugoVsAIProps) {
 	                      {localError}
 	                    </div>
 	                  )}
+
+                  {activeHint && (
+                    <div
+                      role="status"
+                      aria-live="polite"
+                      style={{
+                        background: 'rgba(124, 58, 237, 0.14)',
+                        border: '1px solid rgba(167, 139, 250, 0.45)',
+                        borderRadius: '0.75rem',
+                        padding: '0.6rem 0.85rem',
+                        color: '#e5e7eb',
+                        fontSize: '0.85rem',
+                        lineHeight: 1.5,
+                      }}
+                    >
+                      <div style={{ color: '#c4b5fd', fontWeight: 900 }}>
+                        {activeHint.type === 'play'
+                          ? translate('games.daifugo.ui.hint.play', { cards: hintCardsLabel(activeHint.cards) })
+                          : translate('games.daifugo.ui.hint.pass')}
+                      </div>
+                      <div>{translate(`games.daifugo.ui.hint.reasons.${activeHint.reason}`)}</div>
+                      {activeHint.type === 'play' && activeHint.giveCards.length > 0 && (
+                        <div>{d.sevenGive} — {translate('games.daifugo.ui.hint.give', { cards: hintCardsLabel(activeHint.giveCards) })}</div>
+                      )}
+                      {activeHint.type === 'play' && activeHint.discardCards.length > 0 && (
+                        <div>{d.tenDiscard} — {translate('games.daifugo.ui.hint.discard', { cards: hintCardsLabel(activeHint.discardCards) })}</div>
+                      )}
+                      {hintStillSelected && (
+                        <div style={{ color: '#9ca3af', fontSize: '0.8rem' }}>
+                          {translate('games.daifugo.ui.hint.selected')}
+                        </div>
+                      )}
+                    </div>
+                  )}
 	                </div>
 
                 {/* Hand */}
@@ -988,8 +1064,7 @@ export function DaifugoVsAI({ onBackToMenu }: DaifugoVsAIProps) {
 	                        marginTop: '0.5rem',
 	                        display: 'flex',
 	                        gap: '0.5rem',
-	                        flexWrap: 'nowrap',
-	                        overflowX: 'auto',
+	                        flexWrap: 'wrap',
 	                        paddingBottom: '0.25rem',
 	                      }}>
 	                        {sevenGiveCandidates.map((card, idx) => (
@@ -1026,8 +1101,7 @@ export function DaifugoVsAI({ onBackToMenu }: DaifugoVsAIProps) {
 	                        marginTop: '0.5rem',
 	                        display: 'flex',
 	                        gap: '0.5rem',
-	                        flexWrap: 'nowrap',
-	                        overflowX: 'auto',
+	                        flexWrap: 'wrap',
 	                        paddingBottom: '0.25rem',
 	                      }}>
 	                        {tenDiscardCandidates.map((card, idx) => (
@@ -1048,15 +1122,16 @@ export function DaifugoVsAI({ onBackToMenu }: DaifugoVsAIProps) {
 
 	                  <div
 	                    role="group"
-	                    aria-label={d.yourHand}
+	                    aria-label={d.yourHand} data-testid="daifugo-hand"
 	                    style={{
 	                    marginTop: '0.75rem',
 	                    display: 'flex',
-                    flexWrap: 'nowrap',
-                    overflowX: 'auto',
+                    flexWrap: 'wrap',
+                    rowGap: '0.75rem',
                     alignItems: 'flex-end',
                     paddingTop: '0.75rem',
                     paddingBottom: '0.5rem',
+                    paddingLeft: HAND_OVERLAP,
                   }}>
                     {myHand.map(renderCard)}
                   </div>

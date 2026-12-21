@@ -1,0 +1,1325 @@
+/* Video poker styles. Panels follow the --games-route-* theme vars (light + dark);
+   the machine itself is a fixed dark cabinet with a blue screen that reads in both. */
+
+.root {
+  --vp-gold: #e9c46a;
+  --vp-screen: #0b1f6b;
+  --vp-screen-2: #06123f;
+  --vp-yellow: #fde047;
+  --vp-red: #ef4444;
+  --vp-win: #16a34a;
+  --vp-lose: #ef4444;
+  /* The verdict as text on the panels: at least 4.5:1 on the light surfaces (dark values below). */
+  --vp-win-text: #15803d;
+  --vp-lose-text: #b91c1c;
+  --cw: 86px;
+  --ch: 122px;
+
+  min-height: 100%;
+  color: var(--games-route-fg);
+  padding: clamp(1rem, 3vw, 2rem) clamp(0.75rem, 3vw, 1.5rem) 3rem;
+}
+:global(html.dark) .root {
+  --vp-win-text: #4ade80;
+  --vp-lose-text: #f87171;
+}
+@media (max-width: 720px) {
+  .root {
+    --cw: 58px;
+    --ch: 84px;
+  }
+}
+@media (max-width: 420px) {
+  .root {
+    --cw: 52px;
+    --ch: 76px;
+  }
+}
+/* On a phone the cards take the width their row has: five across, as large as fits (at 375 px about 58 px instead of
+   52), and never wider than their column at 320 px. */
+@media (max-width: 520px) {
+  .root {
+    --cw: min(66px, calc((100cqw - 1.2rem) / 5));
+    --ch: calc(var(--cw) * 1.45);
+  }
+}
+.shell {
+  max-width: 1160px;
+  margin: 0 auto;
+}
+.header {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.title {
+  margin: 0;
+  font-size: clamp(1.6rem, 5vw, 2.2rem);
+  font-weight: 820;
+  letter-spacing: -0.02em;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  /* The machine's name is never broken inside a word (「スロットマシ｜ン」): its words are kept whole, and 遊び方
+     moves under it when they do not fit beside it. */
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+/* On the narrowest phones the name is a size smaller, so the longest (「スリーカードポーカー」) fits a line. */
+@media (max-width: 360px) {
+  .title {
+    font-size: 1.4rem;
+  }
+}
+/* The way back to the medal center's front, over the machine's name. The arrow and the words are flex items, so the
+   space between them is a gap: a space at the end of the arrow would be dropped. */
+.centerLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  min-height: 44px;
+  margin-bottom: 0.1rem;
+  color: var(--games-route-fg);
+  font-weight: 700;
+  font-size: 0.95rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.centerLink:focus-visible,
+.noticeLink:focus-visible {
+  outline: 2px solid var(--games-route-fg);
+  outline-offset: 2px;
+}
+/* Said once: the machine plays with the medal center's medals now. */
+.notice {
+  margin: 1rem 0 0;
+  padding: 0.85rem 1rem;
+  border-radius: 14px;
+  border: 1px solid var(--games-route-border);
+  border-left: 5px solid var(--vp-gold);
+  background: var(--games-route-surface);
+  box-shadow: var(--games-route-shadow);
+}
+.noticeTitle {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 800;
+}
+.noticeBody {
+  margin: 0.35rem 0 0;
+  line-height: 1.55;
+  font-size: 0.9rem;
+}
+.noticeActions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-top: 0.6rem;
+}
+.noticeLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--games-route-fg);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.subtitle {
+  margin: 0.4rem 0 0;
+  color: var(--games-route-muted);
+  max-width: 66ch;
+  line-height: 1.55;
+  font-size: 0.95rem;
+}
+
+/* ---------- Tabs & buttons ---------- */
+.tabs {
+  display: inline-flex;
+  gap: 0.25rem;
+  margin: 1.25rem 0;
+  padding: 0.25rem;
+  background: var(--games-route-surface);
+  border: 1px solid var(--games-route-border);
+  border-radius: 999px;
+}
+.tab {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--games-route-muted);
+  font-weight: 700;
+  font-size: 0.9rem;
+  padding: 0.5rem 1.05rem;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.tab:hover {
+  color: var(--games-route-fg);
+}
+.tab[aria-selected='true'] {
+  background: var(--vp-gold);
+  color: #1a1200;
+  box-shadow: 0 2px 10px rgba(233, 196, 106, 0.4);
+}
+.tab:focus-visible,
+.btn:focus-visible {
+  outline: 2px solid var(--vp-gold);
+  outline-offset: 2px;
+}
+.btn {
+  appearance: none;
+  border: 1px solid var(--games-route-border);
+  background: var(--games-route-surface-raised);
+  color: var(--games-route-fg);
+  border-radius: 11px;
+  padding: 0.6rem 1.05rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.btn:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ---------- Layout ---------- */
+.playGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(300px, 0.9fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+@media (max-width: 900px) {
+  .playGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.panel {
+  min-width: 0;
+  background: var(--games-route-surface);
+  border: 1px solid var(--games-route-border);
+  border-radius: 16px;
+  padding: 1rem 1.1rem;
+  box-shadow: var(--games-route-shadow);
+}
+.muted {
+  color: var(--games-route-muted);
+  font-size: 0.85rem;
+}
+.sectionLabel {
+  color: var(--games-route-muted);
+  font-size: 0.76rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 0.4rem;
+}
+.sectionLabel small {
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 600;
+}
+
+/* ---------- Cards ---------- */
+.card {
+  position: relative;
+  display: block;
+  width: var(--cw);
+  height: var(--ch);
+  transform-style: preserve-3d;
+  animation: vpDeal 0.34s ease-out both;
+}
+@keyframes vpDeal {
+  0% {
+    transform: rotateY(180deg);
+  }
+  100% {
+    transform: rotateY(0deg);
+  }
+}
+.cardFace,
+.cardBack {
+  position: absolute;
+  inset: 0;
+  border-radius: 7px;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.cardFace {
+  background: linear-gradient(160deg, #ffffff, #f1f5f9);
+  color: #111827;
+  border: 1px solid rgba(0, 0, 0, 0.25);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
+}
+.cardRed .cardFace {
+  color: #c1121f;
+}
+.cardBack {
+  transform: rotateY(180deg);
+  border: 3px solid #f8fafc;
+  background: repeating-linear-gradient(45deg, #7f1d1d 0 4px, #9f1239 4px 8px);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
+}
+.cardCorner {
+  position: absolute;
+  top: 3px;
+  left: 4px;
+  font-size: calc(var(--cw) * 0.23);
+  font-weight: 800;
+  line-height: 1;
+  text-align: center;
+}
+.cardCornerBottom {
+  top: auto;
+  left: auto;
+  bottom: 3px;
+  right: 4px;
+  transform: rotate(180deg);
+}
+.cardPip {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: calc(var(--cw) * 0.52);
+}
+
+/* ---------- Odds tab ---------- */
+.oddsLayout {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+}
+.intro {
+  margin: 0;
+  background: var(--games-route-surface);
+  border: 1px solid var(--games-route-border);
+  border-radius: 12px;
+  padding: 0.9rem 1.1rem;
+  color: var(--games-route-muted);
+  line-height: 1.65;
+  font-size: 0.9rem;
+}
+.blockTitle {
+  margin: 0 0 0.5rem;
+  font-size: 1.05rem;
+  font-weight: 780;
+}
+.tableWrap {
+  overflow-x: auto;
+}
+.oddsTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+}
+.oddsTable th,
+.oddsTable td {
+  padding: 0.45rem 0.6rem;
+  text-align: left;
+  border-bottom: 1px solid var(--games-route-border);
+  vertical-align: middle;
+}
+.oddsTable th {
+  color: var(--games-route-muted);
+  font-size: 0.76rem;
+  font-weight: 700;
+  background: var(--games-route-surface-raised);
+}
+.oddsTable tfoot td {
+  font-weight: 800;
+  border-bottom: none;
+}
+.oddsTable tr[aria-current='true'] td {
+  font-weight: 800;
+  background: color-mix(in srgb, var(--vp-gold) 14%, transparent);
+}
+.num {
+  text-align: right !important;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+@media (max-width: 520px) {
+  /* Keep bet names readable on phones: the table scrolls sideways instead. */
+  .oddsTable th:first-child,
+  .oddsTable td:first-child {
+    min-width: 8.5rem;
+  }
+}
+.statGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.6rem;
+  margin: 0.6rem 0 0;
+}
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  background: var(--games-route-surface-raised);
+  border: 1px solid var(--games-route-border);
+  border-radius: 11px;
+  padding: 0.6rem 0.8rem;
+}
+.statLabel {
+  color: var(--games-route-muted);
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+.statValue {
+  font-size: 1.25rem;
+  font-weight: 820;
+  font-variant-numeric: tabular-nums;
+}
+/* ---------- Simulation tab ---------- */
+.formRow {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin: 0.75rem 0 1rem;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+.fieldLabel {
+  color: var(--games-route-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.input {
+  background: var(--games-route-surface-raised);
+  color: var(--games-route-fg);
+  border: 1px solid var(--games-route-border);
+  border-radius: 9px;
+  padding: 0.5rem 0.65rem;
+  font-size: 0.95rem;
+}
+.input:focus-visible {
+  outline: 2px solid var(--vp-gold);
+  outline-offset: 1px;
+}
+.btnRun {
+  background: linear-gradient(180deg, #1fbf5a, #12a049);
+  /* Dark on green: white is under 3.5:1 on this gradient. */
+  color: #04140a;
+  border-color: transparent;
+}
+.btnRun:disabled {
+  background: var(--games-route-surface-raised);
+  color: var(--games-route-muted);
+}
+.swatch {
+  display: inline-block;
+  width: 16px;
+  height: 4px;
+  border-radius: 2px;
+  vertical-align: middle;
+}
+.simTable {
+  margin-top: 0.8rem;
+}
+.simTable small {
+  font-size: 0.74rem;
+}
+.ruleList {
+  list-style: none;
+  margin: 0.6rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.84rem;
+  line-height: 1.5;
+  color: var(--games-route-muted);
+}
+.ruleList b {
+  color: var(--games-route-fg);
+}
+.statNote {
+  color: var(--games-route-muted);
+  font-size: 0.72rem;
+}
+.infoP {
+  line-height: 1.6;
+  margin: 0 0 0.85rem;
+}
+
+/* ---------- The machine ---------- */
+.machine {
+  border-radius: 22px;
+  padding: 0.9rem;
+  background: linear-gradient(180deg, #3a3d46, #17181d);
+  border: 3px solid #05060a;
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 255, 255, 0.08),
+    0 12px 28px rgba(0, 0, 0, 0.35);
+  color: #fff;
+}
+.screen {
+  position: relative;
+  border-radius: 14px;
+  padding: 0.7rem 0.7rem 0.9rem;
+  background: radial-gradient(120% 100% at 50% 0%, #17349a, var(--vp-screen) 55%, var(--vp-screen-2));
+  border: 3px solid #020617;
+  box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.55);
+}
+.payTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: clamp(0.62rem, 1.9vw, 0.82rem);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--vp-yellow);
+  background: rgba(0, 0, 0, 0.35);
+  border: 2px solid var(--vp-yellow);
+}
+.payTable th,
+.payTable td {
+  padding: 0.14rem 0.4rem;
+  border-left: 2px solid var(--vp-yellow);
+  text-align: right;
+  white-space: nowrap;
+}
+.payTable th {
+  text-align: left;
+  border-left: none;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-weight: 800;
+}
+.payCol {
+  background: rgba(239, 68, 68, 0.55);
+  color: #fff;
+}
+@media (max-width: 520px) {
+  /* On a phone five number columns came out in 9 px type. The table shows the column of the bet (lit, as on the
+     machine) beside the hands, in type that can be read; Bet one changes the column, as it lights another one on a
+     cabinet. */
+  .payTable {
+    font-size: 0.78rem;
+  }
+  .payTable th,
+  .payTable td {
+    padding: 0.16rem 0.45rem;
+  }
+  .payTable th {
+    white-space: normal;
+    letter-spacing: 0.02em;
+    line-height: 1.2;
+  }
+  .payTable td:not(.payCol),
+  .payTable .payHead th[scope='col']:not(:first-child):not([aria-current='true']) {
+    display: none;
+  }
+}
+/* The column headers carry text for screen readers only, so the row takes no room on the screen. */
+.payTable .payHead th {
+  padding: 0;
+  border: 0;
+  height: 0;
+  line-height: 0;
+}
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.payRow th,
+.payRow td {
+  background: #fde047;
+  color: #111827;
+}
+.payRow .payCol {
+  background: #fff;
+  color: #b91c1c;
+}
+.cardsRow {
+  /* The cards are sized by this row's width on a phone (100cqw above). */
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: clamp(0.2rem, 1.2vw, 0.6rem);
+  margin-top: 0.9rem;
+  justify-items: center;
+}
+@media (max-width: 520px) {
+  .cardsRow {
+    gap: 0.3rem;
+  }
+}
+.slot {
+  appearance: none;
+  border: none;
+  background: transparent;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  cursor: pointer;
+  perspective: 700px;
+  color: inherit;
+}
+.slot:disabled {
+  cursor: default;
+}
+.slot:focus-visible .card {
+  outline: 3px solid var(--vp-gold);
+  outline-offset: 2px;
+}
+.slot[aria-pressed='true'] .card {
+  box-shadow: 0 0 0 3px var(--vp-yellow);
+  border-radius: 9px;
+}
+.heldTag {
+  /* Fixed height, so a card with a tag and one without sit on the same line. */
+  box-sizing: border-box;
+  height: 1.3rem;
+  line-height: calc(1.3rem - 2px);
+  white-space: nowrap;
+  padding: 0 0.4rem;
+  border-radius: 5px;
+  border: 1px dashed transparent;
+  font-size: 0.7rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: var(--vp-yellow);
+}
+.slot[data-best='true'] .heldTag {
+  border-color: var(--vp-yellow);
+}
+.heldTag[data-held='true'] {
+  background: var(--vp-yellow);
+  color: #111827;
+  border-style: solid;
+  border-color: var(--vp-yellow);
+}
+@media (max-width: 520px) {
+  .heldTag {
+    padding: 0 0.2rem;
+    font-size: 0.62rem;
+    letter-spacing: 0;
+  }
+}
+.cardDown {
+  animation: none;
+}
+.cardDown .cardBack {
+  transform: none;
+}
+.message {
+  margin: 0.7rem 0 0;
+  min-height: 1.6rem;
+  text-align: center;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  font-size: clamp(0.9rem, 2.6vw, 1.15rem);
+  color: #fff;
+  /* Broken between phrases, never inside a word (「ドロ｜ー」。」). */
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+/* A quoted word and the stop after it, on one line (PlayTab's Unbroken). */
+.unbroken {
+  white-space: nowrap;
+}
+/* On a phone a message can take two lines: the line keeps room for two, so that nothing under it jumps as it changes. */
+@media (max-width: 520px) {
+  .message {
+    min-height: 2.6em;
+    line-height: 1.3;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+}
+.message[data-tone='win'] {
+  color: var(--vp-yellow);
+}
+.message[data-tone='error'] {
+  color: #fca5a5;
+}
+.meters {
+  display: grid;
+  grid-template-columns: minmax(0, 1.9fr) minmax(0, 0.6fr) minmax(0, 1.1fr);
+  gap: 0.5rem;
+  margin-top: 0.7rem;
+}
+/* The medals get a row of their own on a phone: seven LED digits need the width. */
+@media (max-width: 520px) {
+  .meters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .meterMedals {
+    grid-column: 1 / -1;
+  }
+}
+.meter {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+  min-width: 0;
+  border-radius: 9px;
+  padding: 0.35rem 0.5rem 0.45rem;
+  background: #0b0b0f;
+  border: 1px solid #2b2b33;
+  text-align: center;
+}
+.meterLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #c7cbd1;
+}
+/* The medal by the counter: one of the silver medals every machine at the medal center plays with. */
+.counterMedal {
+  flex: none;
+  width: 1.8em;
+  height: 1.8em;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.6));
+}
+/* The LED digits: the medal pusher's own display (MedalPusher/SegmentDisplay.tsx), sized for these meters. */
+.meterLed {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  min-width: 0;
+}
+.meterLed > span {
+  height: 26px;
+  max-width: 100%;
+}
+.meterMedals .meterLed > span {
+  height: 32px;
+  padding: 4px 6px;
+  gap: 2px;
+}
+/* Where the page's own colours are overridden (a high-contrast mode), the LED digits are put away and the numbers in
+   type, which are otherwise for screen readers alone, are shown in their place. */
+@media (forced-colors: active) {
+  .meterLed {
+    display: none;
+  }
+  .meter > .meterNumber {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: visible;
+    clip: auto;
+    white-space: nowrap;
+    font-size: 1.2rem;
+  }
+}
+/* What the medals are, and are not, under the counter. */
+.notMoney {
+  margin: 0.55rem 0 0;
+  font-size: 0.74rem;
+  line-height: 1.45;
+  color: #d1d5db;
+  text-align: center;
+}
+.refill {
+  appearance: none;
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 0.7rem;
+  border-radius: 11px;
+  border: 2px solid #05060a;
+  background: linear-gradient(180deg, #fde047, #eab308);
+  color: #111827;
+  font-weight: 850;
+  cursor: pointer;
+}
+.refill:focus-visible {
+  outline: 3px solid var(--vp-gold);
+  outline-offset: 2px;
+}
+/* The member's card is in a machine in another tab: a plate over the screen, and a button to play this one again. */
+.cardAway {
+  position: absolute;
+  inset: auto 5% 18% 5%;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.9rem 1rem;
+  border-radius: 12px;
+  border: 2px solid #ffd65c;
+  background: rgba(10, 6, 26, 0.94);
+  color: #fff6d6;
+  line-height: 1.45;
+  text-align: center;
+  font-size: 0.92rem;
+}
+.cardAway p {
+  margin: 0;
+}
+.cardAwayButton {
+  appearance: none;
+  min-height: 44px;
+  padding: 0.5rem 1.4rem;
+  border-radius: 999px;
+  border: 2px solid #ffd65c;
+  background: #ffd65c;
+  color: #1a1238;
+  font-weight: 800;
+  cursor: pointer;
+}
+.cardAwayButton:focus-visible {
+  outline: 3px solid #ffffff;
+  outline-offset: 2px;
+}
+.controls {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-top: 0.8rem;
+  align-items: center;
+}
+/* The double-up (doubleUp.ts). The dealer's card stands apart on the left, marked DEALER / 親. */
+.dealerSlot {
+  position: relative;
+  cursor: default;
+}
+/* A line in the gap between the dealer's card and the four, taking no width from either. */
+.dealerSlot::after {
+  content: '';
+  position: absolute;
+  top: 1.6rem;
+  bottom: 0.2rem;
+  right: calc(-0.5 * clamp(0.2rem, 1.2vw, 0.6rem) - 1px);
+  width: 2px;
+  background: rgba(253, 224, 71, 0.6);
+}
+.heldTag.dealerTag {
+  background: #fca5a5;
+  color: #111827;
+  border-color: #fca5a5;
+}
+/* DOUBLE UP and TAKE: always on the cabinet, lit while a win may be doubled up. */
+.doubleRow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+  margin-top: 0.8rem;
+}
+.doubleRow .machineBtn {
+  min-height: 44px;
+  letter-spacing: 0.06em;
+}
+.doubleBtn:not(:disabled) {
+  background: linear-gradient(180deg, #fecaca, #f87171);
+  box-shadow:
+    0 3px 0 #05060a,
+    0 0 14px rgba(248, 113, 113, 0.7);
+}
+.takeBtn:not(:disabled) {
+  background: linear-gradient(180deg, #bbf7d0, #4ade80);
+  box-shadow:
+    0 3px 0 #05060a,
+    0 0 14px rgba(74, 222, 128, 0.6);
+}
+.offerSlot {
+  min-height: calc(0.82rem * 1.3 + 0.45rem);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.offerLine {
+  margin: 0.45rem 0 0;
+  text-align: center;
+  font-size: 0.82rem;
+  line-height: 1.3;
+  font-weight: 700;
+  color: #fde68a;
+}
+/* On a phone the line can take two. */
+@media (max-width: 520px) {
+  .offerSlot {
+    min-height: calc(0.82rem * 2.6 + 0.45rem);
+  }
+}
+/* On a phone: Bet one and Bet max side by side, and DEAL / DRAW the whole width under them, the big button a thumb
+   finds, as it is the biggest on the cabinet. Less frame round the screen, for the cards. */
+@media (max-width: 520px) {
+  .machine {
+    padding: 0.55rem;
+  }
+  .screen {
+    padding: 0.5rem 0.4rem 0.7rem;
+  }
+  .controls {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .controls .machineBtn {
+    min-height: 44px;
+  }
+  .controls .dealBtn {
+    grid-column: 1 / -1;
+    margin-left: 0;
+    min-height: 52px;
+    font-size: 1.1rem;
+  }
+}
+.machineBtn {
+  appearance: none;
+  border-radius: 11px;
+  border: 2px solid #05060a;
+  padding: 0.6rem 0.9rem;
+  font-weight: 850;
+  font-size: 0.88rem;
+  color: #111827;
+  background: linear-gradient(180deg, #f8fafc, #cbd5e1);
+  box-shadow: 0 3px 0 #05060a;
+  cursor: pointer;
+}
+.machineBtn:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #05060a;
+}
+.machineBtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.machineBtn:focus-visible {
+  outline: 3px solid var(--vp-gold);
+  outline-offset: 2px;
+}
+.dealBtn {
+  margin-left: auto;
+  min-width: 7.5rem;
+  background: linear-gradient(180deg, #fde047, #eab308);
+  letter-spacing: 0.1em;
+  font-size: 1rem;
+}
+/* The machine's keys, on a desktop. Phones have no keys, so it is not shown there. */
+.outNote {
+  margin: 0.7rem 0 0;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  text-align: center;
+  color: #fde047;
+}
+.keysHint {
+  margin: 0.7rem 0 0;
+  font-size: 0.74rem;
+  line-height: 1.45;
+  text-align: center;
+  color: #d1d5db;
+}
+@media (hover: none) and (pointer: coarse) {
+  .keysHint {
+    display: none;
+  }
+}
+.settingsRow {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  margin-top: 0.8rem;
+  font-size: 0.82rem;
+  color: #d1d5db;
+}
+/* The sound switch, at the far end of the row under the buttons. */
+.soundSwitch {
+  margin-left: auto;
+  padding: 0.4rem 0.75rem;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+/* Drawn by the page in every browser, its arrow and its 44 px included: common/select.module.css. */
+.select {
+  background: #0b0b0f;
+  color: #f8fafc;
+  border: 1px solid #3f3f46;
+  border-radius: 8px;
+  padding: 0.35rem 0.6rem;
+  font-size: 0.85rem;
+}
+.select:disabled {
+  opacity: 0.55;
+}
+
+/* ---------- Best play panel ---------- */
+.toggleRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.6rem;
+  font-size: 0.86rem;
+}
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--games-route-muted);
+  cursor: pointer;
+}
+.holdList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+.holdItem {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(30px, 0.5fr) auto;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.3rem 0.45rem;
+  border-radius: 8px;
+  font-size: 0.86rem;
+  border: 1px solid transparent;
+}
+.holdItem[data-best='true'] {
+  background: rgba(22, 163, 74, 0.12);
+  font-weight: 800;
+}
+.holdItem[data-yours='true'] {
+  border-color: var(--vp-gold);
+}
+.holdCards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  align-items: center;
+  min-width: 0;
+}
+.miniCard {
+  display: inline-block;
+  padding: 0 0.3rem;
+  border-radius: 4px;
+  background: #f8fafc;
+  color: #111827;
+  border: 1px solid rgba(0, 0, 0, 0.25);
+  font-weight: 800;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+.miniCard[data-red='true'] {
+  color: #c1121f;
+}
+.yoursTag {
+  font-size: 0.66rem;
+  font-weight: 800;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  background: var(--vp-gold);
+  color: #1a1200;
+}
+.evTrack {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--games-route-surface-raised);
+  border: 1px solid var(--games-route-border);
+  overflow: hidden;
+}
+.evBar {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #38bdf8, #22c55e);
+}
+.evValue {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.verdict {
+  margin: 0.6rem 0 0;
+  font-size: 0.88rem;
+  font-weight: 750;
+}
+.verdict[data-good='true'] {
+  color: var(--vp-win-text);
+}
+.verdict[data-good='false'] {
+  color: var(--vp-lose-text);
+}
+.note {
+  margin: 0.5rem 0 0;
+  color: var(--games-route-muted);
+  font-size: 0.82rem;
+  line-height: 1.55;
+}
+.hint {
+  margin: 0.8rem 0 0;
+  padding-left: 1.1rem;
+  color: var(--games-route-muted);
+  font-size: 0.8rem;
+  line-height: 1.55;
+}
+.statList {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.35rem 1rem;
+  margin: 0;
+}
+@media (max-width: 520px) {
+  .statList {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.statList div {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+  border-bottom: 1px dashed var(--games-route-border);
+  padding-bottom: 0.2rem;
+}
+.statList dt {
+  color: var(--games-route-muted);
+}
+.statList dd {
+  margin: 0;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* ---------- Recent hands ---------- */
+.historyScroll {
+  max-height: 21rem;
+  overflow-y: auto;
+  border: 1px solid var(--games-route-border);
+  border-radius: 10px;
+}
+.historyScroll:focus-visible {
+  outline: 2px solid var(--games-route-fg);
+  outline-offset: 2px;
+}
+.historyList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.historyItem {
+  padding: 0.45rem 0.55rem;
+  font-size: 0.82rem;
+  border-left: 3px solid transparent;
+}
+.historyItem + .historyItem {
+  border-top: 1px dashed var(--games-route-border);
+}
+.historyItem[data-good='false'] {
+  border-left-color: var(--vp-lose-text);
+}
+.historyHead,
+.historyVerdict {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  min-width: 0;
+}
+.historyVerdict {
+  margin-top: 0.3rem;
+  color: var(--games-route-muted);
+}
+.historyNo {
+  min-width: 2.2em;
+  color: var(--games-route-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.historyCard {
+  display: inline-flex;
+}
+/* A card thrown away: an outline in the panel's own muted ink, which reads on both themes. */
+.historyCard[data-held='false'] .miniCard,
+.historyCard[data-held='false'] .miniCard[data-red='true'] {
+  background: transparent;
+  color: var(--games-route-muted);
+  border: 1px dashed var(--games-route-muted);
+  font-weight: 600;
+}
+.historyResult {
+  margin-left: auto;
+  font-weight: 750;
+  white-space: nowrap;
+}
+.historyResult[data-win='true'],
+.historyGood {
+  color: var(--vp-win-text);
+}
+.historyGood {
+  font-weight: 750;
+}
+.historyCost {
+  color: var(--vp-lose-text);
+  font-weight: 750;
+}
+.historyBet {
+  white-space: nowrap;
+}
+@media (max-width: 390px) {
+  .historyItem {
+    padding: 0.45rem 0.4rem;
+  }
+  .historyResult {
+    white-space: normal;
+    text-align: right;
+  }
+}
+
+/* ---------- Odds tab extras ---------- */
+.headline {
+  display: flex;
+  align-items: baseline;
+  gap: 0.8rem;
+  flex-wrap: wrap;
+}
+.headlineValue {
+  font-size: clamp(2rem, 7vw, 2.8rem);
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.optionRow {
+  display: flex;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.optionBtn {
+  appearance: none;
+  border: 1px solid var(--games-route-border);
+  background: var(--games-route-surface-raised);
+  color: var(--games-route-muted);
+  border-radius: 999px;
+  padding: 0.4rem 0.85rem;
+  font-weight: 700;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+.optionBtn[aria-checked='true'] {
+  background: var(--vp-gold);
+  border-color: transparent;
+  color: #1a1200;
+}
+.optionBtn:focus-visible {
+  outline: 2px solid var(--vp-gold);
+  outline-offset: 2px;
+}
+.shareCell {
+  display: grid;
+  grid-template-columns: minmax(40px, 110px) auto;
+  align-items: center;
+  gap: 0.5rem;
+  font-variant-numeric: tabular-nums;
+}
+.shareBar {
+  display: block;
+  height: 8px;
+  min-width: 2px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #38bdf8, #22c55e);
+}
+.holdBars {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.4rem;
+  height: 170px;
+  align-items: end;
+  margin-top: 0.6rem;
+}
+.holdCol {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  height: 100%;
+  gap: 0.2rem;
+  font-size: 0.76rem;
+  font-variant-numeric: tabular-nums;
+}
+.holdColBar {
+  width: 100%;
+  max-width: 56px;
+  min-height: 3px;
+  border-radius: 6px 6px 2px 2px;
+  background: #38bdf8;
+}
+.holdColLabel {
+  font-weight: 800;
+}
+.callList {
+  list-style: none;
+  margin: 0.6rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.callItem {
+  padding: 0.6rem 0.75rem;
+  border-radius: 12px;
+  border: 1px solid var(--games-route-border);
+  background: var(--games-route-surface-raised);
+  font-size: 0.86rem;
+}
+.callItem h3 {
+  margin: 0 0 0.35rem;
+  font-size: 0.9rem;
+}
+.callHand {
+  display: flex;
+  gap: 0.25rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.35rem;
+}
+@media (max-width: 520px) {
+  .shareCell {
+    grid-template-columns: auto;
+  }
+  .shareBar {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    animation: none;
+  }
+}
+
+/* ---------- 44 px to hit ----------
+   Every control on a phone is at least 44 px to hit (tests/e2e/medal-tap-targets.spec.ts). Last in the sheet, so
+   that it holds over the narrower rules above. */
+.select,
+.soundSwitch,
+.toggle,
+.optionBtn {
+  min-height: 44px;
+}

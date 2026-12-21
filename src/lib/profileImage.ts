@@ -1,10 +1,8 @@
-export const ALLOWED_PROFILE_IMAGE_HOSTS = new Set([
-  'firebasestorage.googleapis.com',
-  'storage.googleapis.com',
-  'upload.wikimedia.org',
-  'picsum.photos',
-  'cdn.myanimelist.net',
-]);
+import { REMOTE_IMAGE_HOSTS, isAllowedRemoteImageUrl } from './imageRemotePatterns';
+import { safeRedirectPath } from './safeRedirect';
+
+// The same hosts and buckets next/image accepts (next.config.ts), so a saved URL always renders.
+export const ALLOWED_PROFILE_IMAGE_HOSTS = REMOTE_IMAGE_HOSTS;
 
 export function normalizeProfileImageUrl(input: unknown): string | undefined {
   if (input === undefined) return undefined;
@@ -15,7 +13,13 @@ export function normalizeProfileImageUrl(input: unknown): string | undefined {
   const value = input.trim();
   if (!value) return '';
 
-  if (value.startsWith('/') && !value.startsWith('//')) {
+  if (value.startsWith('/') || value.startsWith('\\')) {
+    // A local path must stay on this site: `/\evil.example` and
+    // `/.//evil.example` pass a plain startsWith('/') check but load from
+    // another host or a protocol-relative path, bypassing the host list below.
+    if (safeRedirectPath(value, '') === '') {
+      throw new Error('Profile image URL must be a valid URL or local path');
+    }
     return value;
   }
 
@@ -32,6 +36,10 @@ export function normalizeProfileImageUrl(input: unknown): string | undefined {
 
   if (!ALLOWED_PROFILE_IMAGE_HOSTS.has(url.hostname)) {
     throw new Error(`Profile image host is not supported: ${url.hostname}`);
+  }
+
+  if (!isAllowedRemoteImageUrl(url)) {
+    throw new Error('Profile image URL must be in one of this site\'s storage buckets');
   }
 
   return value;

@@ -6,6 +6,7 @@ import { ItemCategory, ItemPriority } from '@/types/kaimono';
 import { v4 as uuidv4 } from 'uuid';
 
 import { withActivityLog } from '@/app/api/_lib/withActivityLog';
+import { checkShareAccess } from '@/app/api/_lib/shareAccess';
 interface RouteParams {
   params: Promise<{ listId: string }>;
 }
@@ -25,6 +26,8 @@ export const POST = withActivityLog('next_api.kaimono.lists.listId.items.POST', 
     }
 
     const listData = listDoc.data()!;
+    const access = await checkShareAccess(request, { id: listDoc.id, data: listData });
+    if (!access.ok) return access.response;
     const existingItems: ShoppingItem[] = listData.items || [];
     const maxOrder = existingItems.reduce((max, item) => Math.max(max, item.order), -1);
 

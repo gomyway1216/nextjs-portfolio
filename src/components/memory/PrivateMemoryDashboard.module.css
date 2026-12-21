@@ -1,0 +1,742 @@
+.page {
+  min-height: 100vh;
+  overflow-x: clip;
+  background:
+    radial-gradient(circle at 86% 0%, color-mix(in srgb, #7c3aed 12%, transparent), transparent 27rem),
+    radial-gradient(circle at 8% 26%, color-mix(in srgb, #0f766e 8%, transparent), transparent 24rem),
+    linear-gradient(180deg, color-mix(in srgb, var(--background) 90%, #ede9fe 10%), var(--background) 34%);
+  color: var(--foreground);
+}
+
+.shell {
+  width: min(100% - 48px, 1240px);
+  margin: 0 auto;
+  padding: 28px 0 88px;
+}
+
+.stats,
+.badges,
+.detailMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.stats span,
+.badges span,
+.detailMeta span {
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 6px 9px;
+  background: color-mix(in srgb, var(--card) 92%, transparent);
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.stats span {
+  padding: 7px 11px;
+  font-size: 13px;
+}
+
+.privacyNote {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 18px 0 30px;
+  border: 1px solid color-mix(in srgb, #7c3aed 25%, var(--border));
+  border-radius: 9px;
+  padding: 13px 15px;
+  background: color-mix(in srgb, #7c3aed 6%, var(--card));
+  color: var(--muted-foreground);
+}
+
+.privacyNote svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+  color: #7c3aed;
+}
+
+.privacyNote p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.privacyNote strong {
+  color: var(--foreground);
+}
+
+.deleteNotice {
+  margin: -14px 0 30px;
+  border: 1px solid color-mix(in srgb, #0f766e 32%, var(--border));
+  border-radius: 8px;
+  padding: 11px 14px;
+  background: color-mix(in srgb, #0f766e 8%, var(--card));
+  color: #0f766e;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.statusPanel,
+.panel,
+.memoryIndex,
+.detailPanel {
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--card) 95%, transparent);
+  box-shadow: 0 14px 42px color-mix(in srgb, var(--foreground) 6%, transparent);
+}
+
+.statusPanel {
+  padding: 30px;
+}
+
+.statusPanel h2 {
+  margin: 0 0 8px;
+  font-size: 21px;
+}
+
+.statusPanel p,
+.muted {
+  margin: 0;
+  color: var(--muted-foreground);
+  line-height: 1.6;
+}
+
+.activityGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.panel {
+  min-width: 0;
+  padding: 18px;
+}
+
+.panelHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.panelHeading > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #7c3aed;
+}
+
+.panelHeading h2 {
+  margin: 0;
+  color: var(--foreground);
+  font-size: 15px;
+}
+
+.panelHeading > span {
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+
+.activityList,
+.memoryIndex ol,
+.historyList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.activityList {
+  display: grid;
+  gap: 2px;
+}
+
+.activityList button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 14px;
+  width: 100%;
+  border: 0;
+  border-radius: 6px;
+  padding: 8px;
+  background: transparent;
+  color: var(--foreground);
+  cursor: pointer;
+  text-align: left;
+}
+
+.activityList button:hover,
+.activityList button:focus-visible {
+  background: color-mix(in srgb, #7c3aed 7%, transparent);
+}
+
+.activityList span {
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.activityList time {
+  color: var(--muted-foreground);
+  font-size: 10px;
+}
+
+.browserSection {
+  margin-top: 46px;
+}
+
+.sectionHeading {
+  display: grid;
+  gap: 4px;
+}
+
+.sectionHeading p {
+  margin: 0;
+  color: #7c3aed;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.sectionHeading h2 {
+  margin: 0;
+  font-size: clamp(1.35rem, 2vw, 1.75rem);
+}
+
+.controls {
+  display: grid;
+  grid-template-columns: minmax(260px, 1fr) 190px 170px;
+  gap: 10px;
+  margin: 17px 0;
+}
+
+.searchBox {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0 12px;
+  background: var(--card);
+  color: var(--muted-foreground);
+}
+
+.searchBox input,
+.controls select {
+  min-height: 42px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 13px;
+}
+
+.searchBox input {
+  width: 100%;
+  border: 0;
+  outline: none;
+  background: transparent;
+}
+
+.controls select {
+  padding: 0 10px;
+}
+
+.browserGrid {
+  display: grid;
+  grid-template-columns: minmax(380px, .85fr) minmax(420px, 1.15fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.memoryIndex {
+  overflow: hidden;
+}
+
+.resultHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid var(--border);
+  padding: 13px 16px;
+  background: color-mix(in srgb, var(--muted) 42%, transparent);
+}
+
+.resultHeader strong {
+  font-size: 13px;
+}
+
+.resultHeader span {
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+
+.memoryIndex ol {
+  max-height: 820px;
+  overflow: auto;
+}
+
+.memoryIndex li + li {
+  border-top: 1px solid color-mix(in srgb, var(--border) 76%, transparent);
+}
+
+.memoryIndex li > button {
+  width: 100%;
+  border: 0;
+  padding: 15px 16px;
+  background: transparent;
+  color: var(--foreground);
+  cursor: pointer;
+  text-align: left;
+}
+
+.memoryIndex li > button:hover,
+.memoryIndex li > button:focus-visible,
+.memoryIndex li > .selectedMemory {
+  background: color-mix(in srgb, #7c3aed 8%, transparent);
+}
+
+.memoryTitleRow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.memoryTitleRow span {
+  font-size: 13px;
+  font-weight: 750;
+  line-height: 1.4;
+}
+
+.memoryTitleRow svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+  color: var(--muted-foreground);
+}
+
+.memoryIndex li p {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 7px 0 10px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 1.55;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.badges .publicBadge {
+  border-color: color-mix(in srgb, #0f766e 38%, var(--border));
+  color: #0f766e;
+}
+
+.loadMore {
+  display: block;
+  margin: 14px auto;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 8px 15px;
+  background: var(--card);
+  color: var(--foreground);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.detailPanel {
+  position: sticky;
+  top: 82px;
+  min-height: 420px;
+  max-height: calc(100vh - 104px);
+  overflow: auto;
+  padding: 22px;
+}
+
+.detailPlaceholder,
+.detailStatus {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  min-height: 360px;
+  color: var(--muted-foreground);
+  text-align: center;
+}
+
+.detailPlaceholder svg {
+  color: #7c3aed;
+}
+
+.detailPlaceholder h3 {
+  margin: 14px 0 5px;
+  color: var(--foreground);
+  font-size: 17px;
+}
+
+.detailPlaceholder p,
+.detailStatus {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.detailTitleRow {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin: 14px 0 12px;
+}
+
+.detailTitleRow h3 {
+  margin: 0;
+  font-size: 21px;
+  line-height: 1.35;
+}
+
+.deleteButton {
+  display: inline-flex;
+  flex: 0 0 auto;
+  gap: 6px;
+  align-items: center;
+  border: 1px solid color-mix(in srgb, #dc2626 38%, var(--border));
+  border-radius: 7px;
+  padding: 7px 9px;
+  background: color-mix(in srgb, #dc2626 5%, var(--card));
+  color: #dc2626;
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.deleteButton:hover,
+.deleteButton:focus-visible {
+  background: color-mix(in srgb, #dc2626 11%, var(--card));
+}
+
+.summary {
+  margin: 0;
+  color: var(--foreground);
+  font-size: 13px;
+  line-height: 1.75;
+  white-space: pre-wrap;
+}
+
+.evidenceBoundary {
+  display: flex;
+  gap: 7px;
+  align-items: flex-start;
+  margin: 18px 0;
+  border-radius: 7px;
+  padding: 10px 11px;
+  background: color-mix(in srgb, #0f766e 7%, var(--card));
+  color: var(--muted-foreground);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.evidenceBoundary svg {
+  flex: 0 0 auto;
+  color: #0f766e;
+}
+
+.historyHeading {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  border-top: 1px solid var(--border);
+  padding-top: 18px;
+  color: #7c3aed;
+}
+
+.historyHeading h4 {
+  margin: 0;
+  color: var(--foreground);
+  font-size: 14px;
+}
+
+.historyList {
+  display: grid;
+  gap: 12px;
+  margin-top: 13px;
+}
+
+.historyList li {
+  border-left: 2px solid color-mix(in srgb, #7c3aed 44%, var(--border));
+  padding-left: 12px;
+}
+
+.historyList strong {
+  color: #7c3aed;
+  font-size: 11px;
+}
+
+.historyList time {
+  margin-left: 8px;
+  color: var(--muted-foreground);
+  font-size: 10px;
+}
+
+.historyList p {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 5px 0 0;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  line-height: 1.5;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+
+.dialogBackdrop {
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  padding: 24px;
+  background: color-mix(in srgb, #111827 64%, transparent);
+  backdrop-filter: blur(4px);
+}
+
+.deleteDialog {
+  width: min(100%, 580px);
+  border: 1px solid color-mix(in srgb, #dc2626 30%, var(--border));
+  border-radius: 12px;
+  padding: 22px;
+  background: var(--card);
+  box-shadow: 0 30px 90px rgb(0 0 0 / 28%);
+  color: var(--foreground);
+}
+
+.dialogHeading {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: start;
+}
+
+.warningIcon {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border-radius: 999px;
+  background: color-mix(in srgb, #dc2626 11%, var(--card));
+  color: #dc2626;
+}
+
+.dialogHeading p {
+  margin: 1px 0 3px;
+  color: #dc2626;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.dialogHeading h2 {
+  margin: 0;
+  font-size: 21px;
+}
+
+.dialogHeading > button {
+  display: grid;
+  border: 0;
+  border-radius: 6px;
+  padding: 6px;
+  place-items: center;
+  background: transparent;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+
+.dialogHeading > button:hover,
+.dialogHeading > button:focus-visible {
+  background: var(--muted);
+}
+
+.deleteDescription {
+  margin: 18px 0 12px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.publicDeleteWarning,
+.deleteError {
+  margin: 12px 0;
+  border-radius: 7px;
+  padding: 10px 12px;
+  background: color-mix(in srgb, #dc2626 8%, var(--card));
+  color: #b91c1c;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.deleteTargetMeta {
+  display: grid;
+  gap: 8px;
+  margin: 16px 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px;
+  background: color-mix(in srgb, var(--muted) 35%, transparent);
+}
+
+.deleteTargetMeta div {
+  display: grid;
+  grid-template-columns: 82px minmax(0, 1fr);
+  gap: 10px;
+}
+
+.deleteTargetMeta dt {
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.deleteTargetMeta dd {
+  overflow-wrap: anywhere;
+  margin: 0;
+  font-size: 12px;
+}
+
+.deleteTargetMeta code {
+  font-size: 10px;
+}
+
+.deleteConfirmationLabel {
+  display: grid;
+  gap: 7px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.deleteConfirmationLabel strong {
+  overflow-wrap: anywhere;
+  color: var(--foreground);
+  font-size: 12px;
+}
+
+.deleteConfirmationLabel input {
+  min-height: 42px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0 11px;
+  background: var(--background);
+  color: var(--foreground);
+  font: inherit;
+}
+
+.deleteConfirmationLabel input:focus {
+  border-color: #dc2626;
+  outline: 2px solid color-mix(in srgb, #dc2626 16%, transparent);
+}
+
+.dialogActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 9px;
+  margin-top: 20px;
+}
+
+.dialogActions button {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 9px 13px;
+  background: var(--card);
+  color: var(--foreground);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.dialogActions .confirmDeleteButton {
+  border-color: #dc2626;
+  background: #dc2626;
+  color: white;
+}
+
+.dialogActions button:disabled {
+  cursor: not-allowed;
+  opacity: .48;
+}
+
+@media (max-width: 920px) {
+  .activityGrid,
+  .browserGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .controls {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .searchBox {
+    grid-column: 1 / -1;
+  }
+
+  .detailPanel {
+    position: static;
+    max-height: none;
+  }
+}
+
+@media (max-width: 620px) {
+  .shell {
+    width: min(100% - 28px, 1240px);
+    padding-top: 20px;
+  }
+
+  .controls {
+    grid-template-columns: 1fr;
+  }
+
+  .searchBox {
+    grid-column: auto;
+  }
+
+  .browserGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .panelHeading > span,
+  .resultHeader span {
+    display: none;
+  }
+
+  .dialogBackdrop {
+    align-items: end;
+    padding: 12px;
+  }
+
+  .deleteDialog {
+    padding: 18px;
+  }
+
+  .detailTitleRow {
+    display: grid;
+  }
+
+  .deleteButton {
+    width: fit-content;
+  }
+}

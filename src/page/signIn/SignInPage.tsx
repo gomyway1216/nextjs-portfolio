@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { getErrorCode,getErrorMessage } from '@/lib/errorUtils';
 import { resetPassword } from '@/lib/firebaseConnect';
+import { safeRedirectPath } from '@/lib/safeRedirect';
 import { useAuth } from '@/providers/AuthProvider';
 import * as twoFactorService from '@/services/twoFactorService';
 import { RecaptchaVerifier } from 'firebase/auth';
@@ -38,13 +39,8 @@ const SignInPage = () => {
   const [redirecting, setRedirecting] = useState(false);
 
   const searchParams = useSearchParams();
-  const rawRedirect = searchParams.get('redirect');
-  // Only allow same-origin relative paths (must start with `/` and not `//` to
-  // avoid protocol-relative open redirects like `//evil.com`).
-  const redirectPath =
-    rawRedirect && rawRedirect.startsWith('/') && !rawRedirect.startsWith('//')
-      ? rawRedirect
-      : '/';
+  // Only same-origin paths: `//evil.com`, `/\evil.com` and the like fall back to `/`.
+  const redirectPath = safeRedirectPath(searchParams.get('redirect'));
 
   const {
     signUp,

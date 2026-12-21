@@ -16,8 +16,11 @@ import { useBiggerNumberMultiplayer } from './useBiggerNumberMultiplayer';
 import { BiggerNumberMultiplayerLobby } from './BiggerNumberMultiplayerLobby';
 import { BiggerNumberTable, type RoundPhase } from './BiggerNumberTable';
 import { cardLabel } from './gameLogic';
+import { historyFromLog } from './roundHistory';
 import type { CardValue } from './types';
 import { useGameLanguage } from '../contexts/GameLanguageContext';
+import tableStyles from './BiggerNumberTable.module.css';
+import { usePageTop } from './usePageTop';
 
 const REVEAL_HOLD_MS = 1500;
 
@@ -36,6 +39,9 @@ export function BiggerNumberOnline({ onBackToMenu }: BiggerNumberOnlineProps) {
     otherPlayerId,
     otherPlayerName,
   } = multiplayer;
+
+  const inMatch = context.lobbyState === 'playing' || context.lobbyState === 'finished';
+  usePageTop(inMatch ? 'match' : 'lobby');
 
   const myId = context.playerId;
   const opponentId = otherPlayerId;
@@ -83,18 +89,15 @@ export function BiggerNumberOnline({ onBackToMenu }: BiggerNumberOnlineProps) {
 
   // === Render ===
 
-  if (context.lobbyState !== 'playing' && context.lobbyState !== 'finished') {
+  if (!inMatch) {
     return (
-      <div style={{
-        position: 'fixed',
-        inset: 0,
+      <div className={tableStyles.screen} style={{
         display: 'flex',
         flexDirection: 'column',
         background: 'linear-gradient(to bottom, #020617, #0f172a)',
         color: '#f8fafc',
         fontFamily: 'system-ui, -apple-system, sans-serif',
         padding: '1.25rem',
-        overflow: 'auto',
       }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <button
@@ -128,8 +131,8 @@ export function BiggerNumberOnline({ onBackToMenu }: BiggerNumberOnlineProps) {
 
   if (!gameState || !opponentId) {
     return (
-      <div style={{
-        position: 'fixed', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
+      <div className={tableStyles.screen} style={{
+        display: 'flex', alignItems: 'center', justifyContent: 'center',
         background: '#020617', color: '#f8fafc', fontFamily: 'system-ui',
       }}>
         {ja ? 'ゲーム状態を読み込み中…' : 'Loading game state…'}
@@ -144,7 +147,8 @@ export function BiggerNumberOnline({ onBackToMenu }: BiggerNumberOnlineProps) {
   const opponentWins = gameState.scores[opponentId] ?? 0;
 
   const myPickPending = pendingActions?.[myId]?.round === gameState.round
-    ? pendingActions[myId].card
+    // Undefined for a moment in a newer-format game, until this player's private view arrives.
+    ? pendingActions?.[myId]?.card ?? null
     : null;
   const opponentPicked = pendingActions?.[opponentId]?.round === gameState.round ? 1 : 0;
 
@@ -176,7 +180,8 @@ export function BiggerNumberOnline({ onBackToMenu }: BiggerNumberOnlineProps) {
     } else {
       lastResultText = ja ? `${tag} — 引き分け` : `${tag} — Tie`;
     }
-  } else if (myPickPending != null) {
+  } else if (pendingActions?.[myId]?.round === gameState.round) {
+    // Picked this round (its card may still be on its way from the private view).
     phase = 'waiting-opponent';
   } else {
     phase = 'picking';
@@ -188,6 +193,8 @@ export function BiggerNumberOnline({ onBackToMenu }: BiggerNumberOnlineProps) {
       opponentLabel={otherPlayerName ?? (ja ? '相手' : 'Opponent')}
       yourHand={myHand}
       opponentHandCount={opponentHand.length}
+      opponentHand={opponentHand}
+      history={historyFromLog(gameState.log, myId, opponentId)}
       yourWins={myWins}
       opponentWins={opponentWins}
       round={gameState.round}

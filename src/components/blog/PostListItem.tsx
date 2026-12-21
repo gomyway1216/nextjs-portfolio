@@ -4,13 +4,16 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { forwardRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { categoryDisplayLabel } from '@/lib/blog/categoryLabelKeys';
+import { DISPLAY_TIME_ZONE } from '@/lib/utils/util';
 import styles from './post-list-item.module.css';
 
 interface PostListItemProps {
   id: string;
   slug?: string;
   title: string;
-  body: string;
+  summary?: string;
+  body?: string;
   isPublic?: boolean;
   created?: string | Date;
   lastUpdated: string | Date;
@@ -19,6 +22,12 @@ interface PostListItemProps {
   image?: string;
   language?: string;
   index?: number;
+  /**
+   * Fetch the thumbnail at once, at high priority. For the card at the top of a list, whose thumbnail is the
+   * page's largest paint on a phone: a lazy image is only requested once the page is laid out, which waits for
+   * all the render-blocking CSS, so on a slow connection it came in about a second after everything else.
+   */
+  eagerImage?: boolean;
   handleClick: () => void;
 }
 
@@ -31,28 +40,12 @@ const formatDisplayDate = (value?: string | Date, language?: string) => {
     month: 'short',
     day: 'numeric',
     year: 'numeric',
+    // Same day on the server and in the browser; see DISPLAY_TIME_ZONE.
+    timeZone: DISPLAY_TIME_ZONE,
   }).format(date);
 };
 
 const HTML_START_PATTERN = /^\s*<\/?(p|div|h[1-6]|ul|ol|li|strong|em|a|img|blockquote|pre|code|table|thead|tbody|tr|td|th|br|iframe)\b/i;
-
-const CATEGORY_LABELS: Record<string, string> = {
-  all: 'blogPage.index.categories.all',
-  'applied-algorithms': 'blogPage.index.categories.appliedAlgorithms',
-  'system-design': 'blogPage.index.categories.systemDesign',
-  'engineering-practices': 'blogPage.index.categories.engineeringPractices',
-  'fintech-payments': 'blogPage.index.categories.fintechPayments',
-  career: 'blogPage.index.categories.career',
-  technology: 'blogPage.index.categories.technology',
-  life: 'blogPage.index.categories.life',
-};
-
-const titleCaseCategory = (value: string) =>
-  value
-    .split('-')
-    .filter(Boolean)
-    .map((part) => `${part.charAt(0).toUpperCase()}${part.slice(1)}`)
-    .join(' ');
 
 const markdownToPlainText = (value: string) => value
   .replace(/```[\s\S]*?```/g, ' ')
@@ -70,13 +63,13 @@ const markdownToPlainText = (value: string) => value
   .trim();
 
 const PostListItem = forwardRef<HTMLElement, PostListItemProps>(
-  ({ id, slug, title, body, lastUpdated, category, tags = [], image, language, index, handleClick }, ref) => {
+  ({ id, slug, title, summary, body = '', lastUpdated, category, tags = [], image, language, index, eagerImage = false, handleClick }, ref) => {
     const { t } = useTranslation();
-    const rawBodyText = HTML_START_PATTERN.test(body) ? htmlToText(body, { wordwrap: false }) : body;
-    const bodyText = markdownToPlainText(rawBodyText);
+    const rawBodyText = summary || (HTML_START_PATTERN.test(body) ? htmlToText(body, { wordwrap: false }) : body);
+    const bodyText = summary || markdownToPlainText(rawBodyText);
     const excerptLength = 190;
     const excerpt = bodyText.length > excerptLength ? `${bodyText.slice(0, excerptLength).trim()}...` : bodyText;
-    const categoryLabel = CATEGORY_LABELS[category] ? t(CATEGORY_LABELS[category]) : titleCaseCategory(category);
+    const categoryLabel = categoryDisplayLabel(category, t);
     const displayIndex = index != null ? String(index).padStart(2, '0') : '01';
     const readLabel = t('blogPage.index.read');
     const openLabel = t('blogPage.index.openPost', { title });
@@ -90,6 +83,10 @@ const PostListItem = forwardRef<HTMLElement, PostListItemProps>(
       >
         <Link
           href={`/blog/${category}/${slug ?? id}`}
+          // The first cards are the overwhelmingly likely click targets.
+          // Full prefetch makes their dynamic RSC payload ready before the
+          // click, while lower cards retain Next's cheaper partial prefetch.
+          prefetch={index != null && index <= 2 ? true : undefined}
           className={styles.cardButton}
           onClick={handleClick}
           aria-label={openLabel}
@@ -125,10 +122,11 @@ const PostListItem = forwardRef<HTMLElement, PostListItemProps>(
               <Image
                 src={image}
                 alt=""
-                width={128}
-                height={128}
-                loading="lazy"
-                unoptimized
+                width={768}
+                height={432}
+                loading={eagerImage ? 'eager' : 'lazy'}
+                fetchPriority={eagerImage ? 'high' : undefined}
+                sizes="(max-width: 640px) calc(100vw - 76px), (max-width: 960px) calc(50vw - 48px), 330px"
               />
             </span>
           ) : (

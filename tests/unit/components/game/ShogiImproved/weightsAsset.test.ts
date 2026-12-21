@@ -52,12 +52,14 @@ describe('a worker built on Vercel', () => {
     onmessage: null as ((event: { data: unknown }) => void) | null,
     location: { origin: 'https://www.meetyudai.com' },
   };
-  let fetchMock: ReturnType<typeof vi.fn>;
+  // The fetch calls made while the worker started up, copied at the end of beforeAll: clearMocks empties
+  // fetchMock.mock.calls before every test.
+  let startupFetchCalls: unknown[][] = [];
 
   beforeAll(async () => {
     vi.stubEnv('NEXT_PUBLIC_SHOGI_WEIGHTS_REMOTE', '1');
     // Nothing is served: the test only needs to see where the worker asks. A 404 is not retried.
-    fetchMock = vi.fn(async () => ({ ok: false, status: 404 }));
+    const fetchMock = vi.fn(async (..._args: unknown[]) => ({ ok: false, status: 404 }));
     vi.stubGlobal('fetch', fetchMock);
     (globalThis as Record<string, unknown>).self = scope;
     await import('@/components/game/ShogiImproved/shogi-ai.worker');
@@ -65,6 +67,7 @@ describe('a worker built on Vercel', () => {
     while (Date.now() < until && !posted.some((message) => message.type === 'nnueWeightsStatus')) {
       await new Promise((resolve) => setTimeout(resolve, 20));
     }
+    startupFetchCalls = [...fetchMock.mock.calls];
   });
 
   afterAll(() => {
@@ -73,7 +76,7 @@ describe('a worker built on Vercel', () => {
   });
 
   it('fetches the weights from the asset bucket, not from its own origin', () => {
-    const asked = fetchMock.mock.calls.map((call) => String(call[0]));
+    const asked = startupFetchCalls.map((call) => String(call[0]));
     expect(asked).toContain(NNUE_WEIGHTS_REMOTE_URL);
     expect(asked.some((url) => url.endsWith(`www.meetyudai.com/${NNUE_WEIGHTS_FILE}`))).toBe(false);
   });

@@ -36,7 +36,7 @@ type PostedMessage = {
 
 const WEIGHTS_URL = '/shogi-halfkp81-production-weights.bin';
 const weightsFetchCount = () =>
-  fetchMock.mock.calls.filter((call) => String(call[0]) === WEIGHTS_URL).length;
+  startupFetchCalls.filter((call) => String(call[0]) === WEIGHTS_URL).length;
 const terminalStatus = () => posted.find((m) => m.type === 'nnueWeightsStatus');
 
 const posted: PostedMessage[] = [];
@@ -46,7 +46,9 @@ const scope = {
 };
 
 let nnue: { isNnueWeightsLoaded: () => boolean; isNnueEnabled: () => boolean };
-let fetchMock: ReturnType<typeof vi.fn>;
+// The fetch calls made while the worker started up, copied at the end of
+// beforeAll: clearMocks empties fetchMock.mock.calls before every test.
+let startupFetchCalls: unknown[][] = [];
 
 function serialize(k: KyokumenImproved) {
   const board: number[] = new Array(81);
@@ -67,7 +69,7 @@ function send(msg: unknown): void {
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 beforeAll(async () => {
-  fetchMock = vi.fn(async () => {
+  const fetchMock = vi.fn(async (..._args: unknown[]) => {
     throw new TypeError('network down (test)');
   });
   vi.stubGlobal('fetch', fetchMock);
@@ -79,6 +81,7 @@ beforeAll(async () => {
   // The startup fetch now retries with exponential backoff, so settling takes
   // seconds rather than a tick. Wait for the worker's terminal report.
   for (let i = 0; i < 600 && !terminalStatus(); i++) await sleep(25);
+  startupFetchCalls = [...fetchMock.mock.calls];
 }, 30_000);
 
 afterAll(() => {
@@ -89,7 +92,7 @@ afterAll(() => {
 
 describe('shogi-ai.worker NNUE fetch failure', () => {
   it('attempted the weights fetch at startup', () => {
-    expect(fetchMock).toHaveBeenCalledWith(WEIGHTS_URL, expect.anything());
+    expect(startupFetchCalls).toContainEqual([WEIGHTS_URL, expect.anything()]);
   });
 
   it('retried the failing fetch several times before giving up', () => {

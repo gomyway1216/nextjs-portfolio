@@ -2,17 +2,39 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getFirestore } from '@/lib/firebase-admin';
 import { GAME_SCORES_COLLECTION } from '../../constants';
 import { withActivityLog } from '@/app/api/_lib/withActivityLog';
+import { readLimitedJson } from '@/app/api/_lib/limitedJson';
+import { getOptionalUser } from '@/lib/auth-utils';
+import { isGuestPlayerId, isHighScoreGameKey } from '@/lib/gameScoreKeys';
+import { clientIpFrom, isRateLimited } from '@/lib/rateLimit';
 
-// Sanity bounds — game scores are stored under client-supplied playerIds
-// (guests use a localStorage-generated id; signed-in users use their uid).
-// We can't fully prevent leaderboard cheating without a server-authoritative
-// game loop, but capping score and validating id format blocks the obvious
-// abuse cases (NaN, Infinity, multi-megabyte ids, path traversal).
+// Whose scores a request may touch:
+// - With a valid ID token (an account or an anonymous Firebase guest), only
+//   the token's own uid; any playerId in the request is ignored.
+// - Without one, only a guest id of the shape getLocalPlayerId generates,
+//   which can never be a Firebase uid.
+// We can't prevent leaderboard cheating without a server-authoritative game
+// loop, but capping the score blocks the obvious abuse (NaN, Infinity, huge
+// values).
 const MAX_SCORE = 1_000_000_000;
-const ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
+const MAX_BODY_BYTES = 1_024;
+const PUT_PER_IP = { limit: 120, windowMs: 60 * 1000 };
 
-function isValidId(id: unknown): id is string {
-  return typeof id === 'string' && ID_PATTERN.test(id);
+type PlayerResolution = { ok: true; playerId: string } | { ok: false; response: NextResponse };
+
+async function resolvePlayer(request: NextRequest, requested: unknown): Promise<PlayerResolution> {
+  const user = await getOptionalUser(request);
+  if (user) return { ok: true, playerId: user.uid };
+
+  if (request.headers.has('authorization')) {
+    return { ok: false, response: NextResponse.json({ error: 'Invalid or expired token' }, { status: 401 }) };
+  }
+  if (typeof requested !== 'string' || requested.length === 0) {
+    return { ok: false, response: NextResponse.json({ error: 'Missing or invalid playerId' }, { status: 400 }) };
+  }
+  if (!isGuestPlayerId(requested)) {
+    return { ok: false, response: NextResponse.json({ error: 'Sign in to use this player id' }, { status: 403 }) };
+  }
+  return { ok: true, playerId: requested };
 }
 
 function getErrorMessage(error: unknown): string {
@@ -34,19 +56,13 @@ function isFirebaseAdminUnavailable(error: unknown): boolean {
 
 /**
  * GET /api/game/scores?playerId=xxx
- * Get all high scores for a player
+ * Get all high scores for a player (the token's uid when signed in)
  */
 export const GET = withActivityLog('next_api.game.scores.GET', async (request: NextRequest) => {
   try {
-    const searchParams = request.nextUrl.searchParams;
-    const playerId = searchParams.get('playerId');
-
-    if (!isValidId(playerId)) {
-      return NextResponse.json(
-        { error: 'Missing or invalid playerId' },
-        { status: 400 }
-      );
-    }
+    const player = await resolvePlayer(request, request.nextUrl.searchParams.get('playerId'));
+    if (!player.ok) return player.response;
+    const { playerId } = player;
 
     const db = getFirestore();
     const scoresPath = `${GAME_SCORES_COLLECTION}/${playerId}/scores`;
@@ -77,22 +93,25 @@ export const GET = withActivityLog('next_api.game.scores.GET', async (request: N
  * PUT /api/game/scores
  * Update a high score for a specific game
  * Body: { playerId: string, gameKey: string, score: number }
+ * playerId is ignored when the request carries a valid ID token.
  */
 export const PUT = withActivityLog('next_api.game.scores.PUT', async (request: NextRequest) => {
   let requestedScore = 0;
 
   try {
-    const body = await request.json();
-    const { playerId, gameKey, score } = body;
-
-    if (!isValidId(playerId)) {
-      return NextResponse.json(
-        { error: 'Missing or invalid playerId' },
-        { status: 400 }
-      );
+    if (isRateLimited(`game-scores-put:${clientIpFrom(request)}`, PUT_PER_IP)) {
+      return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
     }
 
-    if (!isValidId(gameKey)) {
+    const parsed = await readLimitedJson(request, MAX_BODY_BYTES);
+    if (!parsed.ok) return parsed.response;
+    const { gameKey, score } = parsed.value;
+
+    const player = await resolvePlayer(request, parsed.value.playerId);
+    if (!player.ok) return player.response;
+    const { playerId } = player;
+
+    if (!isHighScoreGameKey(gameKey)) {
       return NextResponse.json(
         { error: 'Missing or invalid gameKey' },
         { status: 400 }

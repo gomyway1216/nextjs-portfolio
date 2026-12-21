@@ -21,6 +21,8 @@ const enMedals = (n: number) => `${n.toLocaleString('en-US')} ${n === 1 ? 'medal
 const jaMedals = (n: number) => `${n.toLocaleString('ja-JP')}枚`;
 const enBalls = (n: number) => `${n.toLocaleString('en-US')} ${n === 1 ? 'ball' : 'balls'}`;
 const jaBalls = (n: number) => `${n.toLocaleString('ja-JP')}玉`;
+/** A count of balls gained or lost, signed as the other medal machines sign theirs: +12, −12 (a minus sign), ±0. */
+const signed = (n: number, locale: string) => (n > 0 ? '+' : n < 0 ? '−' : '±') + Math.abs(n).toLocaleString(locale);
 
 /** A hit's kind, in a few words: "4R · ST". */
 const enKind = (kind: HitKind) => `${kind.rounds}R · ${kind.after === 'st' ? 'ST' : 'quick spins'}`;
@@ -125,6 +127,19 @@ const en = {
   historyEmpty: 'No hits yet.',
   historyEntry: (kind: HitKind) => enKind(kind),
   historyEntryLabel: (kind: HitKind) => `${kind.rounds} rounds, then ${kind.after === 'st' ? 'ST' : 'quick spins'}`,
+  // ── The data counter ──
+  dataTitle: 'Data counter',
+  dataSince: 'Spins since the last hit',
+  dataLongest: 'Longest wait for a hit',
+  dataBestRun: 'Longest run of hits',
+  spinsCount: (n: number) => `${n.toLocaleString('en-US')} ${n === 1 ? 'spin' : 'spins'}`,
+  hitsCount: (n: number) => `${n.toLocaleString('en-US')} ${n === 1 ? 'hit' : 'hits'}`,
+  hitRun: (n: number) => `run ${n.toLocaleString('en-US')}`,
+  hitRunLabel: (n: number) => `hit ${n.toLocaleString('en-US')} of its run`,
+  pocketsTitle: 'Where the balls went',
+  overflow: 'Start, with four holds waiting',
+  share: (percent: string, bound: '<' | '>' | null): string => `${bound === '<' ? 'under ' : bound === '>' ? 'over ' : ''}${percent}%`,
+  dataNote: 'Counted for this visit only. A long wait does not change the next spin’s chance.',
   sessionTitle: 'This visit',
   lent: 'Medals lent',
   countedBack: 'Medals counted back',
@@ -134,6 +149,8 @@ const en = {
   hits: 'Hits',
   cameBack: 'Balls came back',
   perfectBack: 'Perfect play brings back',
+  awayPlayed: 'Hit played out while away',
+  awayPlayedValue: (rounds: number, balls: number) => `${rounds}R (net ${signed(balls, 'en-US')} ${Math.abs(balls) === 1 ? 'ball' : 'balls'})`,
   keysHint: 'Keys: Space held fires · ← → turn the handle · L lends · C counts · S skips',
   notMoney: NOT_MONEY.en,
   centerNote: 'Your medals are the medal center’s, shared by every machine there.',
@@ -285,6 +302,19 @@ const ja: PachinkoStrings = {
   historyEmpty: 'まだ大当たりはありません。',
   historyEntry: (kind: HitKind) => jaKind(kind),
   historyEntryLabel: (kind: HitKind) => `${kind.rounds}ラウンドのあと${kind.after === 'st' ? 'ST' : '時短'}`,
+  // ── データカウンター ──
+  dataTitle: 'データカウンター',
+  dataSince: `前回の${B}大当たりからの${B}回転数`,
+  dataLongest: `最大${B}ハマり`,
+  dataBestRun: `最大${B}連チャン`,
+  spinsCount: (n: number) => `${n.toLocaleString('ja-JP')}回転`,
+  hitsCount: (n: number) => `${n.toLocaleString('ja-JP')}連チャン`,
+  hitRun: (n: number) => `${n.toLocaleString('ja-JP')}連目`,
+  hitRunLabel: (n: number) => `連チャンの${n.toLocaleString('ja-JP')}回目`,
+  pocketsTitle: `玉の${B}行き先`,
+  overflow: `ヘソ（${B}保留4個で${B}入った玉）`,
+  share: (percent: string, bound: '<' | '>' | null): string => `${percent}%${bound === '<' ? '未満' : bound === '>' ? '超' : ''}`,
+  dataNote: `今回の${B}プレイの${B}記録です。${B}回転数が${B}ふえても、${B}次の回転の${B}当たりやすさは${B}変わりません。`,
   sessionTitle: '今回のプレイ',
   lent: `玉貸しした${B}メダル`,
   countedBack: `計数した${B}メダル`,
@@ -294,6 +324,8 @@ const ja: PachinkoStrings = {
   hits: `大当たり${B}回数`,
   cameBack: `戻った${B}割合`,
   perfectBack: `いちばん${B}上手な${B}打ち方の${B}戻り`,
+  awayPlayed: `離席中に${B}消化した${B}大当たり`,
+  awayPlayedValue: (rounds: number, balls: number) => `${rounds}R（持ち玉${signed(balls, 'ja-JP')}玉）`,
   keysHint: 'キー：Space を押している間発射・← → でハンドルを回す・L で玉貸し・C で計数・S でスキップ',
   notMoney: NOT_MONEY.ja,
   centerNote: '持ちメダルはメダルゲームセンターのもので、どのマシンでも同じメダルで遊べます。',

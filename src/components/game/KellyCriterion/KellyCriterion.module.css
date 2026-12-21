@@ -115,10 +115,11 @@
   font-weight: 700;
   cursor: pointer;
 }
-.btn:hover:not(:disabled) {
+.btn:hover:not(:disabled):not([aria-disabled='true']) {
   filter: brightness(1.06);
 }
-.btn:disabled {
+.btn:disabled,
+.btn[aria-disabled='true'] {
   opacity: 0.5;
   cursor: not-allowed;
 }
@@ -131,7 +132,8 @@
   padding: 0.65rem 1.6rem;
   box-shadow: 0 4px 14px rgba(166, 124, 26, 0.4);
 }
-.btnPrimary:disabled {
+.btnPrimary:disabled,
+.btnPrimary[aria-disabled='true'] {
   background: var(--games-route-surface-raised);
   color: var(--games-route-muted);
   box-shadow: none;
@@ -491,6 +493,48 @@
   .statList {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* ---------- Finished games ---------- */
+.logPanel {
+  grid-column: 1 / -1;
+}
+.logHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.5rem;
+}
+.logTitle {
+  margin-bottom: 0;
+}
+.logTitle:focus-visible,
+.logScroll:focus-visible {
+  outline: 2px solid var(--kc-gold);
+  outline-offset: 2px;
+}
+.statList.logTally {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+@media (max-width: 900px) {
+  .statList.logTally {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 520px) {
+  .statList.logTally {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.logScroll {
+  overflow: auto;
+  max-height: 21rem;
+  margin-top: 0.7rem;
+}
+.logNoWrap {
+  white-space: nowrap;
 }
 .hint {
   margin: 0.8rem 0 0;

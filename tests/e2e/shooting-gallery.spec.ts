@@ -263,6 +263,12 @@ test('shooting-gallery: a reload in the middle of a play finds the same play, fi
   await expect(page.getByTestId('sht-message')).toHaveText('The play was finished while you were away: the corks left were fired blind.');
   await expect(machine(page)).toHaveAttribute('data-result', 'down-6');
   await expect(page.getByTestId('sht-down')).toHaveText('6');
+  // Listed cork by cork: the one the player fired theirs, the five after it marked blind.
+  const rows = page.getByTestId('sht-shots').locator('li');
+  await expect(rows).toHaveCount(CORKS);
+  expect(await rows.evaluateAll((list) => list.map((row) => row.getAttribute('data-blind')))).toEqual(['false', 'true', 'true', 'true', 'true', 'true']);
+  await expect(rows.nth(0)).not.toContainText('blind');
+  await expect(rows.nth(1)).toContainText('blind');
   await page.waitForTimeout(1_000);
   expect(await bankBalance(page)).toBe(WELCOME - STAKE + SWEEP_WON);
   // And the next play goes on as ever: the figures stood up again, and the word cleared.
@@ -332,6 +338,56 @@ test('shooting-gallery: the day’s bonus taken at the medal center in another t
 });
 
 /** A phone, in a language, with the floor faked; with less motion asked for when `calm`. */
+const focused = (page: Page) => page.evaluate(() => `${document.activeElement?.getAttribute('data-testid')} ${document.activeElement?.getAttribute('aria-disabled')}`);
+
+test('shooting-gallery: a play fired with the mouse leaves the focus on FIRE, which is off: Space or Enter held there starts the next play, six medals a press, and fires no cork', async ({ page, browserName }) => {
+  test.setTimeout(120_000);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openStall(page);
+  /**
+   * Fires the play under way out with the mouse on FIRE, as a player with a mouse does: the last click leaves the focus
+   * there. Safari (WebKit) does not focus a button that is clicked, so there a player only ends up on an off FIRE from
+   * the keyboard: FIRE is focused and pressed with Enter instead, which leaves the focus in the same place.
+   */
+  const fireOut = async () => {
+    const fire = page.getByTestId('sht-fire');
+    await expect(async () => {
+      if ((await machine(page).getAttribute('data-phase')) === 'aim') {
+        if (browserName === 'webkit') {
+          await fire.focus();
+          await page.keyboard.press('Enter');
+        } else {
+          await fire.click();
+        }
+      }
+      expect(await machine(page).getAttribute('data-phase')).toBe('idle');
+    }).toPass({ timeout: 50_000, intervals: [150] });
+    expect(await focused(page)).toBe('sht-fire true');
+  };
+  await start(page, SWEEP);
+  await fireOut();
+  for (const key of [' ', 'Enter']) {
+    const before = { id: (await record(page))!.id, medals: await bankBalance(page) };
+    // Held, as a key is: it repeats, the first cork is in the gun while it is still down, and then it is let go.
+    await page.keyboard.down(key);
+    await page.keyboard.down(key);
+    await inGun(page, 0);
+    await page.keyboard.down(key);
+    await page.keyboard.up(key);
+    await page.waitForTimeout(500);
+    // One play, six medals: the press that started it fired nothing, and no second play follows it.
+    const now = await record(page);
+    expect(now?.id).not.toBe(before.id);
+    expect(now).toMatchObject({ shots: [], paid: false });
+    expect(await bankBalance(page)).toBe(before.medals - STAKE);
+    await expect(machine(page)).toHaveAttribute('data-cork', '0');
+    // FIRE, on again, is pressed by its own key as ever: the same key now fires the first cork.
+    await page.keyboard.press(key === ' ' ? 'Space' : key);
+    await expect.poll(async () => (await record(page))?.shots.length).toBe(1);
+    await fireOut();
+  }
+});
+
 async function phone(browser: Browser, width: number, language: 'en' | 'ja', calm: boolean) {
   const context = await browser.newContext({ viewport: { width, height: width === 320 ? 640 : 812 }, isMobile: true, hasTouch: true, reducedMotion: calm ? 'reduce' : 'no-preference' });
   await instantScroll(context);
@@ -364,11 +420,18 @@ test('shooting-gallery fits 375 and 320 px phones in English and Japanese: the s
       );
     const before = await boxes();
     const seen = new Set<string>([JSON.stringify(before)]);
+    // The panel under the last plays: where it stands before any play has ended.
+    const sessionTop = () => page.locator('#sht-session-title').evaluate((el) => Math.round(el.getBoundingClientRect().top + window.scrollY));
+    const sessionBefore = await sessionTop();
     await start(page, SWEEP);
     const inView = (id: string) =>
       page.getByTestId(id).evaluate((el) => {
         const r = el.getBoundingClientRect();
-        const bar = document.querySelector('[class*="GlobalToolbar"]')?.getBoundingClientRect().bottom ?? 0;
+        // The site toolbar, by the classes it has in every build (a production build names it `<hash>_toolbar`, with no
+        // "GlobalToolbar" in it). Not found, the check fails: it is never made against the top of the window instead.
+        const toolbar = document.querySelector('div[class*="toolbar"].sticky.top-0');
+        if (!toolbar) throw new Error('the site toolbar was not found');
+        const bar = toolbar.getBoundingClientRect().bottom;
         return r.top >= bar - 1 && r.bottom <= window.innerHeight + 1;
       });
     await expect.poll(() => inView('sht-stage'), { message: `${where}: the stall` }).toBe(true);
@@ -384,6 +447,12 @@ test('shooting-gallery fits 375 and 320 px phones in English and Japanese: the s
     seen.add(JSON.stringify(await boxes()));
     expect([...seen], where).toEqual([JSON.stringify(before)]);
     await expect(machine(page)).toHaveAttribute('data-result', 'down-6');
+    // The play is listed cork by cork, its chip 44 px each way to tap, and the panel under it has not moved.
+    await expect(page.getByTestId('sht-shots').locator('li')).toHaveCount(CORKS);
+    const chip = await page.getByTestId('sht-history').locator('button').first().evaluate((el) => el.getBoundingClientRect());
+    expect(Math.min(chip.width, chip.height), `${where}: the play's chip`).toBeGreaterThanOrEqual(44);
+    expect(await sessionTop(), `${where}: the panel under the last plays`).toBe(sessionBefore);
+    expect(await sideways(), where).toBeLessThanOrEqual(width);
     // Everything the stall prints (its tags, the sight's band, the plaque) is at least 11 px: readable on the narrowest phone.
     const small = await page.evaluate(() =>
       [...document.querySelectorAll<HTMLElement>('[data-testid="sht-stage"] span')].flatMap((el) => {

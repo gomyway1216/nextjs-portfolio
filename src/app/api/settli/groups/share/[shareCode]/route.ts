@@ -1,12 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getFirestore, getServerTimestamp } from '@/lib/firebase-admin';
+import { getFirestore } from '@/lib/firebase-admin';
 import { getOptionalUser } from '@/lib/auth-utils';
 import { withActivityLog } from '@/app/api/_lib/withActivityLog';
-import {
-  SETTLI_GROUPS_COLLECTION,
-  SETTLI_USER_HISTORY_COLLECTION,
-} from '../../../../constants';
+import { SETTLI_GROUPS_COLLECTION } from '../../../../constants';
 import type { SettliGroup } from '@/types/settli';
+import { checkShareAccess, passcodePromptBody } from '@/app/api/_lib/shareAccess';
+import { recordShareVisit } from '../../../_lib/shareVisit';
 
 interface RouteParams {
   params: Promise<{ shareCode: string }>;
@@ -32,6 +31,14 @@ export const GET = withActivityLog('next_api.settli.groups.share.shareCode.GET',
     const groupDoc = snapshot.docs[0];
     const data = groupDoc.data();
 
+    // A protected group without access only reveals what the passcode
+    // prompt needs — no members, emails or payments — and the visit is
+    // not recorded in the visitor's history.
+    const access = await checkShareAccess(request, { id: groupDoc.id, data }, user);
+    if (!access.ok) {
+      return NextResponse.json(passcodePromptBody(groupDoc.id, data));
+    }
+
     const group: SettliGroup = {
       id: groupDoc.id,
       name: data.name,
@@ -48,41 +55,10 @@ export const GET = withActivityLog('next_api.settli.groups.share.shareCode.GET',
       updatedAt: data.updatedAt?.toDate?.()?.toISOString() || data.updatedAt,
     };
 
-    // If user is logged in and not already in history, add them
+    // Signed in with access: record the visit in "my groups" and link the
+    // visitor's member entry (rules in recordShareVisit).
     if (user) {
-      const existingHistory = await db
-        .collection(SETTLI_USER_HISTORY_COLLECTION)
-        .where('userId', '==', user.uid)
-        .where('groupId', '==', groupDoc.id)
-        .get();
-
-      if (existingHistory.empty) {
-        await db.collection(SETTLI_USER_HISTORY_COLLECTION).add({
-          userId: user.uid,
-          groupId: groupDoc.id,
-          groupName: data.name,
-          role: 'member',
-          totalPaid: 0,
-          totalOwed: 0,
-          currency: data.currency,
-          isSettled: data.isSettled || false,
-          createdAt: getServerTimestamp(),
-          updatedAt: getServerTimestamp(),
-        });
-
-        // Also link the user to their member entry if email matches
-        const members = data.members || [];
-        const matchingMember = members.find(
-          (m: { email?: string }) => m.email === user.email
-        );
-        if (matchingMember && !matchingMember.userId) {
-          matchingMember.userId = user.uid;
-          await groupDoc.ref.update({
-            members,
-            updatedAt: getServerTimestamp(),
-          });
-        }
-      }
+      await recordShareVisit(db, groupDoc.ref, data, user);
     }
 
     return NextResponse.json(group);

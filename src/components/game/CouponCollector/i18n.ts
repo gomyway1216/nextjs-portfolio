@@ -23,14 +23,30 @@ export interface CouponStrings {
   youVsExpected: string;
   luckyFast: string;
   unlucky: string;
+  /** Behind while the run is still going (the finished-run wording talks about the last coupons). */
+  behindPace: string;
   onTrack: string;
   completeBanner: (n: number, draws: number, ratio: string) => string;
   curveTitle: string;
   curveNote: string;
   uniqueAxis: (n: number) => string;
   drawsAxisStart: string;
-  drawsAxisEnd: (draws: string) => string;
+  drawsAxisEnd: (draws: number) => string;
   gridHint: string;
+  outlookHeading: string;
+  nextNewChance: string;
+  expectedRemaining: string;
+  projectedTotal: string;
+  dryStreak: string;
+  luckPending: string;
+  luckResult: (n: number, draws: string, chance: string) => string;
+  waitTitle: string;
+  waitAxis: string;
+  waitLegendActual: string;
+  waitLegendPending: string;
+  waitLegendExpected: string;
+  waitSummaryEmpty: string;
+  waitSummary: (longest: number, which: number, expected: string) => string;
   // Sim tab
   simSizeLabel: string;
   trialsLabel: string;
@@ -82,9 +98,10 @@ const en: CouponStrings = {
   collected: 'Collected / n',
   totalDraws: 'Total draws',
   expected: 'Expected E[T]',
-  youVsExpected: 'You vs expected',
+  youVsExpected: 'Projected vs expected',
   luckyFast: 'Lucky — ahead of the curve',
   unlucky: 'Unlucky — the last few are hiding',
+  behindPace: 'Behind the expected pace',
   onTrack: 'Right around the expected pace',
   completeBanner: (n, draws, ratio) =>
     `🎉 All ${n} collected in ${draws} draws (${ratio}× the expected value).`,
@@ -93,8 +110,25 @@ const en: CouponStrings = {
     'The curve shoots up early, then flattens: collecting the last one or two coupons eats an enormous number of draws — the "gacha completion" problem made visible.',
   uniqueAxis: (n) => `Distinct collected (max n = ${n})`,
   drawsAxisStart: '0 draws',
-  drawsAxisEnd: (draws) => `${draws} draws`,
+  drawsAxisEnd: (draws) => `${draws.toLocaleString('en-US')} ${draws === 1 ? 'draw' : 'draws'}`,
   gridHint: 'Each cell is a coupon; the number below is how many copies you have drawn.',
+  outlookHeading: 'From here',
+  nextNewChance: 'Chance the next draw is new',
+  expectedRemaining: 'Expected draws still to go',
+  projectedTotal: 'Projected total draws',
+  dryStreak: 'Dry streak / expected wait',
+  luckPending: 'Complete the set to see the exact odds of finishing in that many draws.',
+  luckResult: (n, draws, chance) =>
+    `Exact odds: ${chance} of collections of ${n} are complete within ${draws} draws.`,
+  waitTitle: 'Wait for each new coupon',
+  waitAxis: 'k-th new coupon (1 → n)',
+  waitLegendActual: 'Your wait (draws)',
+  waitLegendPending: 'Wait in progress',
+  waitLegendExpected: 'Expected wait n/(n−k+1)',
+  waitSummaryEmpty:
+    'Draw to fill in the bars. The line is the expected wait for each new coupon; it reaches n for the last one.',
+  waitSummary: (longest, which, expected) =>
+    `Longest finished wait: ${longest.toLocaleString('en-US')} ${longest === 1 ? 'draw' : 'draws'} for new coupon #${which} (expected ${expected}).`,
   simSizeLabel: 'Collection size n',
   trialsLabel: 'Trials',
   runSim: 'Run simulation',
@@ -150,9 +184,10 @@ const ja: CouponStrings = {
   collected: '集めた / n',
   totalDraws: '総 draws',
   expected: '理論期待値 E[T]',
-  youVsExpected: 'あなた vs 期待値',
+  youVsExpected: '見込み vs 期待値',
   luckyFast: 'ラッキー — 期待値より速い',
   unlucky: 'アンラッキー — 最後の数種が出ない',
+  behindPace: '期待値より遅いペース',
   onTrack: 'ほぼ期待値どおりのペース',
   completeBanner: (n, draws, ratio) =>
     `🎉 全 ${n} 種コンプ！ ${draws} draws（期待値の ${ratio}×）`,
@@ -161,8 +196,25 @@ const ja: CouponStrings = {
     '序盤は急上昇するが、やがて平坦化する。ラスト 1〜2 種を引くのに大量の draws がかかる「コンプガチャ問題」がカーブの平坦化で見える。',
   uniqueAxis: (n) => `ユニーク数（上限 n = ${n}）`,
   drawsAxisStart: '0 draws',
-  drawsAxisEnd: (draws) => `${draws} draws`,
+  drawsAxisEnd: (draws) => `${draws.toLocaleString('ja-JP')} draws`,
   gridHint: '各マスがクーポン。下の数字はそのクーポンを引いた枚数です。',
+  outlookHeading: 'ここからの見通し',
+  nextNewChance: '次の1回が新種である確率',
+  expectedRemaining: '残りの期待回数',
+  projectedTotal: '完成までの見込み合計回数',
+  dryStreak: '連続ダブり / 期待待ち回数',
+  luckPending: 'コンプすると、その回数以内に完成する厳密な確率が表示されます。',
+  luckResult: (n, draws, chance) =>
+    `厳密な確率：${n} 種のコレクションが ${draws} 回以内に完成する確率は ${chance} です。`,
+  waitTitle: '新種1枚ごとの待ち回数',
+  waitAxis: 'k 番目の新種（1 → n）',
+  waitLegendActual: '実際の待ち回数',
+  waitLegendPending: '待ち途中',
+  waitLegendExpected: '期待待ち回数 n/(n−k+1)',
+  waitSummaryEmpty:
+    '引くと棒が埋まっていきます。線は新種ごとの期待待ち回数で、最後の1種では n に達します。',
+  waitSummary: (longest, which, expected) =>
+    `確定済みの最長待ち：${which} 番目の新種で ${longest.toLocaleString('ja-JP')} 回（期待値 ${expected}）。`,
   simSizeLabel: 'コレクションのサイズ n',
   trialsLabel: '試行回数',
   runSim: 'シミュレーション実行',

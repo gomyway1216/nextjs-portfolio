@@ -213,6 +213,21 @@ describe('CI change routing', () => {
     expect(workflows.website.on.schedule).toEqual([{ cron: '0 19 * * *' }]);
     expect(workflows.website.concurrency.group).toBe('website-${{ github.event_name }}-${{ github.ref }}');
   });
+  it('audits dependencies weekly and keeps the required npm audit check name and its high gate', () => {
+    const text = readFileSync(new URL('../../.github/workflows/security.yml', import.meta.url), 'utf8')
+      .replace(/\r\n/g, '\n');
+    const [header, jobs] = text.split('\njobs:\n');
+    const security = parseStrictWorkflowYaml(header);
+    expect(security.on.schedule).toEqual([{ cron: '23 20 * * 1' }]);
+    expect(security.concurrency.group).toBe('${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}');
+    expect(jobs).toMatch(/^ {2}audit:\n {4}name: npm audit\n/);
+    const steps = jobs.split('\n      - ').slice(1);
+    const blocking = steps.filter((step) => !step.includes('continue-on-error: true'));
+    expect(blocking.some((step) => /^ +run: npm audit --audit-level=high$/m.test(step))).toBe(true);
+    const warning = steps.filter((step) => step.includes('npm audit --omit=dev --audit-level=moderate'));
+    expect(warning).toHaveLength(1);
+    expect(warning[0]).toContain('continue-on-error: true');
+  });
   it.each([
     ['workflow_dispatch', 'full'],
     ['schedule', 'party'],

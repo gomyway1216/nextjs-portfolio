@@ -1,15 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getStorage } from '@/lib/firebase-admin';
 import { ensureAdmin } from '@/lib/auth-utils';
+import { checkUploadedImage, isImageUploadRequestTooLarge, isImageUploadType, isSafeImageEntityId } from '@/lib/imageUpload';
 
 import { withActivityLog } from '@/app/api/_lib/withActivityLog';
 /**
  * POST /api/image
  * Upload an image to Firebase Storage
  * Required form data:
- * - file: File (the image file)
- * - type: string (e.g., 'project', 'post')
- * - id: string (the ID of the entity)
+ * - file: File (a JPEG, PNG, GIF, WebP or AVIF image, by its bytes)
+ * - type: string ('project', 'blog' or 'hobby')
+ * - id: string (the ID of the entity: one path segment)
  * Admin-only (ensureAdmin).
  */
 export const POST = withActivityLog('next_api.image.POST', async (request: NextRequest) => {
@@ -19,10 +20,15 @@ export const POST = withActivityLog('next_api.image.POST', async (request: NextR
       return response!;
     }
 
+    // Refuse an oversized body before parsing it; the file itself is measured again below.
+    if (isImageUploadRequestTooLarge(request)) {
+      return NextResponse.json({ error: 'Payload too large' }, { status: 413 });
+    }
+
     const formData = await request.formData();
-    const file = formData.get('file') as File;
-    const type = formData.get('type') as string;
-    const id = formData.get('id') as string;
+    const file = formData.get('file');
+    const type = formData.get('type');
+    const id = formData.get('id');
 
     if (!file) {
       return NextResponse.json(
@@ -38,18 +44,30 @@ export const POST = withActivityLog('next_api.image.POST', async (request: NextR
       );
     }
 
+    if (!isImageUploadType(type)) {
+      return NextResponse.json({ error: 'Unsupported upload type' }, { status: 400 });
+    }
+
+    if (!isSafeImageEntityId(id)) {
+      return NextResponse.json({ error: 'Invalid id' }, { status: 400 });
+    }
+
+    const image = await checkUploadedImage(file);
+    if (!image.ok) {
+      return NextResponse.json({ error: image.error }, { status: image.status });
+    }
+
     const storage = getStorage();
     const bucket = storage.bucket();
 
     // Create a unique file path
-    const filePath = `${type}/${id}/${file.name}`;
-    const fileBuffer = Buffer.from(await file.arrayBuffer());
+    const filePath = `${type}/${id}/${image.fileName}`;
 
     // Upload the file
     const fileRef = bucket.file(filePath);
-    await fileRef.save(fileBuffer, {
+    await fileRef.save(image.bytes, {
       metadata: {
-        contentType: file.type,
+        contentType: image.contentType,
       },
     });
 

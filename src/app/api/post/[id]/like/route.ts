@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { FieldValue } from 'firebase-admin/firestore';
 import { getFirestore } from '@/lib/firebase-admin';
 import { POSTS_COLLECTION } from '@/app/api/constants';
+import { clientIpFrom, isRateLimited } from '@/lib/rateLimit';
+
+// Far above what one reader clicks, low enough that a script can't drive the
+// counter to zero (or up) in one burst. Per instance, like every limit here.
+const LIKES_PER_MINUTE = 30;
 
 /**
  * POST /api/post/[id]/like
@@ -22,6 +26,10 @@ export async function POST(request: NextRequest,
     const { id } = await params;
     if (!id) {
       return NextResponse.json({ error: 'Post id is required' }, { status: 400 });
+    }
+
+    if (isRateLimited(`post-like:${clientIpFrom(request)}`, { limit: LIKES_PER_MINUTE, windowMs: 60_000 })) {
+      return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
     }
 
     let action: unknown;

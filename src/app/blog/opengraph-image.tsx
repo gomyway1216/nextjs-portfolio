@@ -1,7 +1,8 @@
 import { ImageResponse } from 'next/og';
 import { BLOG_SOCIAL_IMAGE_ALT } from '@/lib/blog/socialMetadata';
 
-export const runtime = 'edge';
+// No `runtime = 'edge'`: like /opengraph-image this is rendered once at build
+// time and served as a static file instead of being re-rendered per request.
 export const alt = BLOG_SOCIAL_IMAGE_ALT;
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';

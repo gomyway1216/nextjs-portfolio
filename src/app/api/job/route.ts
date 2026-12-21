@@ -76,10 +76,7 @@ export const GET = withActivityLog('next_api.job.GET', async (_request: NextRequ
       stack: error instanceof Error ? error.stack : undefined,
     });
     return NextResponse.json(
-      {
-        error: 'Failed to fetch jobs',
-        details: error instanceof Error ? error.message : 'Unknown error'
-      },
+      { error: 'Failed to fetch jobs' },
       { status: 500 }
     );
   }

@@ -5,9 +5,7 @@
  * backend handler at:
  *   Yudai-new-portfolio-backend-ts:functions/src/gameRoom/dispatcher.ts
  *
- * Territory Number and Bigger Number rooms route through this client.
- * The remaining multiplayer games keep using `gameRoomService.ts` (Next.js
- * API routes) until they're migrated.
+ * Every multiplayer game's room actions route through this client.
  */
 
 import { fetchCloudFunction } from '@/lib/cloudFunctionFetch';

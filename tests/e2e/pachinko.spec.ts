@@ -251,6 +251,9 @@ test('pachinko: a rigged hit — a reach Skip cuts short, a fanfare calling 右�
   await expect(page.getByTestId('pk-message')).toContainText('rounds were played out at strength 6');
   // It says what the tray gained, as the tray shows it: the balls paid less the balls fired into the attacker.
   await expect(page.getByTestId('pk-message')).toContainText(`+${rest} balls into the tray`);
+  // "This visit" (a new page's: its figures start empty) shows the hit played out while away beside its figures.
+  await expect(page.getByTestId('pk-stat-away')).toHaveText(`Hit played out while away4R (net +${rest} balls)`);
+  await expect(page.getByTestId('pk-stat-fired')).toHaveText('0');
   await expect(machine(page)).toHaveAttribute('data-mode', 'st');
   await expect(machine(page)).toHaveAttribute('data-stage', '');
   const after = (await session(page))!;
@@ -424,6 +427,9 @@ test('pachinko: after a hit’s rounds, the status line says what comes next, ST
   await expect.poll(async () => (await session(page))?.machine.mode).toBe('st');
   await hidden(false);
   await expect(page.getByTestId('pk-message')).toContainText('rounds were played out at strength 6');
+  // The same page's "This visit": the one ball fired stays in its figures, the hit's rounds beside them.
+  await expect(page.getByTestId('pk-stat-away')).toContainText('Hit played out while away4R (net +');
+  await expect(page.getByTestId('pk-stat-fired')).toHaveText('1');
   // The hit's lanterns stay on the screen; the line under it says what to do now.
   await expect(machine(page)).toHaveAttribute('data-won', '4-st');
   await expect(page.getByTestId('pk-status')).toHaveText('ST: 30 spins left. Shoot right at the electric tulip.');

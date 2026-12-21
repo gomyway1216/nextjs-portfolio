@@ -5,7 +5,7 @@ import { bank as medalBank, useBank, type Seat } from '../MedalCenter/bank';
 import { useCountUp } from '../MedalCenter/countUp';
 import { KeysHint, RefillWords } from '../MedalCenter/KeysHint';
 import { REFILL } from '../MedalCenter/ledger';
-import { useMachineKeys } from '../MedalCenter/machineKeys';
+import { forTheMachine, useMachineKeys } from '../MedalCenter/machineKeys';
 import { useMachineSound, type MachineSound } from '../MedalCenter/machineSounds';
 import { MedalsOut } from '../MedalCenter/MedalsOut';
 import { MEDAL_CENTER_PATH } from '../MedalCenter/paths';
@@ -15,6 +15,7 @@ import { SegmentDisplay } from '../MedalPusher/SegmentDisplay';
 import { useGameLanguage } from '../contexts/GameLanguageContext';
 import { BANDS, CORKS, FALLEN, PER_TIER, SET_UP, SHELF, STAKE, TARGETS, TIERS, drawPlay, playOf, tierOf, valueOf, type CorkPlay, type KindId, type Outcome, type Play } from './engine';
 import { getStrings } from './i18n';
+import { PlayReview } from './ShotCard';
 import { SHOOTING_GALLERY_GAME, createTable, playId, playOfRecord, type PlayRecord, type Staked, type Table } from './medalTable';
 import { PUBLISHED_SHOOTING_GALLERY_ODDS } from './published';
 import {
@@ -270,6 +271,8 @@ export const PlayTab = ({ player = GUEST, active = true }: PlayTabProps) => {
   const [known, setKnown] = useState(false);
   const [outcome, setOutcome] = useState<Ended | null>(null);
   const [history, setHistory] = useState<Ended[]>([]);
+  // The play picked from the last plays to be listed cork by cork (null: the latest).
+  const [reviewing, setReviewing] = useState<string | null>(null);
   const [stats, setStats] = useState<SessionStats>(EMPTY_STATS);
   const [message, setMessage] = useState('');
   const [announcement, setAnnouncement] = useState('');
@@ -299,6 +302,8 @@ export const PlayTab = ({ player = GUEST, active = true }: PlayTabProps) => {
   const angleRef = useRef<number | null>(null);
   /** Whether the last press of FIRE fired by its pointer: the click that follows it is that same press. */
   const firedByPointer = useRef(false);
+  /** START pressed by Space or Enter on FIRE while it was off: until that key is let go, FIRE's click is not a shot. */
+  const startedByKey = useRef(false);
   /** Sets the frame loop going again, where it has stopped because nothing on the stall moved (it stops itself again then). */
   const wake = useRef<(() => void) | null>(null);
   const live = useRef({ t, player, calm });
@@ -526,6 +531,8 @@ export const PlayTab = ({ player = GUEST, active = true }: PlayTabProps) => {
     setResumed(false);
     setOutcome(null);
     setMoment(null);
+    // The play starting now is the one listed cork by cork as it ends.
+    setReviewing(null);
     // The keeper stands every figure up again for the new play.
     showShelf([...SET_UP]);
     const flight: Flight = { staked: staked.staked, cork: 0, phase: 'load', loadAt: clock.now(), shot: null, scene: null, sceneAt: 0, muzzle: muzzleAt(0), cues: [] };
@@ -561,6 +568,7 @@ export const PlayTab = ({ player = GUEST, active = true }: PlayTabProps) => {
       setRoundId(null);
       setOutcome(null);
       setHistory([]);
+      setReviewing(null);
       setStats(EMPTY_STATS);
       setMessage('');
       setMoment(null);
@@ -866,11 +874,33 @@ export const PlayTab = ({ player = GUEST, active = true }: PlayTabProps) => {
       firedByPointer.current = false;
       return;
     }
+    // The click of the key press that started the play (below) is not a shot.
+    if (startedByKey.current) return;
     fire();
   };
   const onFireKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
+    if (event.key !== ' ' && event.key !== 'Enter') return;
     // A key held down repeats: the trigger is pulled once.
-    if ((event.key === ' ' || event.key === 'Enter') && event.repeat) event.preventDefault();
+    if (event.repeat) {
+      event.preventDefault();
+      return;
+    }
+    // With no play under way FIRE is off (aria-disabled) and has nothing of its own to do: Space or Enter on it is the
+    // machine's key, START, as it is anywhere else on the page. (A mouse's last press leaves the focus here.) The same
+    // press must not go on to fire the first cork, so the click a browser makes of it is kept back until it is let go.
+    if (flightRef.current) return;
+    event.preventDefault();
+    if (!forTheMachine({ key: event.key, ctrlKey: event.ctrlKey, metaKey: event.metaKey, altKey: event.altKey, isComposing: event.nativeEvent.isComposing })) return;
+    startedByKey.current = true;
+    start();
+  };
+  const onFireKeyUp = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
+    if (!startedByKey.current || (event.key !== ' ' && event.key !== 'Enter')) return;
+    event.preventDefault();
+    // After the click this key would make as it is let go, if the browser makes one all the same.
+    window.setTimeout(() => {
+      startedByKey.current = false;
+    }, 0);
   };
 
   // ── What is on the screen ──
@@ -894,8 +924,7 @@ export const PlayTab = ({ player = GUEST, active = true }: PlayTabProps) => {
   const observed = stats.played > 0 ? stats.won / stats.played : null;
   const net = stats.won - stats.played;
   const won = !running && outcome !== null && !outcome.earlier && outcome.play.won > 0;
-  const catDown = (play: Play) => play.fallen.some((target) => SHELF[target] === 'cat');
-  const result = outcome ? (catDown(outcome.play) ? 'cat' : `down-${outcome.play.fallen.length}`) : '';
+  const result = outcome ? (outcome.play.fallen.some((target) => SHELF[target] === 'cat') ? 'cat' : `down-${outcome.play.fallen.length}`) : '';
   /** The badge over a play from before: one this page finished, or one simply shown again. */
   const badge = resumed ? t.resumed : outcome?.earlier && !running ? t.lastPlay : null;
 
@@ -964,6 +993,10 @@ export const PlayTab = ({ player = GUEST, active = true }: PlayTabProps) => {
               onPointerDown={onFireDown}
               onClick={onFireClick}
               onKeyDown={onFireKeyDown}
+              onKeyUp={onFireKeyUp}
+              onBlur={() => {
+                startedByKey.current = false;
+              }}
               onContextMenu={(event) => event.preventDefault()}
             >
               <span className={styles.gauge} ref={gaugeRef} data-level="-1" aria-hidden="true">
@@ -1048,22 +1081,7 @@ export const PlayTab = ({ player = GUEST, active = true }: PlayTabProps) => {
       </div>
 
       <div className={styles.side}>
-        <section className={styles.panel} aria-labelledby="sht-history-title">
-          <h2 id="sht-history-title" className={styles.panelTitle}>
-            {t.historyTitle}
-          </h2>
-          {history.length === 0 ? (
-            <p className={styles.muted}>{t.historyEmpty}</p>
-          ) : (
-            <ol className={styles.historyList} data-testid="sht-history">
-              {history.map((entry) => (
-                <li key={entry.id} className={styles.historyChip} data-won={entry.play.won > 0 ? 'true' : 'false'} data-cat={catDown(entry.play) ? 'true' : 'false'} title={t.historyEntryLabel(entry.play)}>
-                  {t.historyEntry(entry.play)}
-                </li>
-              ))}
-            </ol>
-          )}
-        </section>
+        <PlayReview t={t} history={history} chosen={reviewing} onChoose={setReviewing} />
 
         <section className={styles.panel} aria-labelledby="sht-session-title">
           <h2 id="sht-session-title" className={styles.panelTitle}>
@@ -1085,8 +1103,8 @@ export const PlayTab = ({ player = GUEST, active = true }: PlayTabProps) => {
             <div>
               <dt>{t.net}</dt>
               <dd className={net >= 0 ? styles.pos : styles.neg}>
-                {net > 0 ? '+' : ''}
-                {fmt(net)}
+                {net > 0 ? '+' : net < 0 ? '−' : ''}
+                {fmt(Math.abs(net))}
               </dd>
             </div>
             <div>

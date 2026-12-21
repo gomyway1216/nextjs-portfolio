@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getFirestore } from '@/lib/firebase-admin';
 import { withActivityLog } from '@/app/api/_lib/withActivityLog';
+import { checkShareAccess } from '@/app/api/_lib/shareAccess';
 import {
   SETTLI_GROUPS_COLLECTION,
   SETTLI_PAYMENTS_COLLECTION,
@@ -25,6 +26,9 @@ export const GET = withActivityLog('next_api.settli.groups.groupId.settlements.G
     }
 
     const groupData = groupDoc.data()!;
+    const access = await checkShareAccess(request, { id: groupDoc.id, data: groupData });
+    if (!access.ok) return access.response;
+
     const members: Member[] = groupData.members || [];
 
     // Get all payments for this group

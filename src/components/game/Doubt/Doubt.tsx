@@ -8,13 +8,20 @@ import Link from 'next/link';
 import React, { useState } from 'react';
 import { DoubtOnline } from './DoubtOnline';
 import { DoubtVsAI } from './DoubtVsAI';
+import { getDoubtStrings } from './i18n';
+import { useGameLanguage } from '../contexts/GameLanguageContext';
 
 import { useFeatureLifecycle } from '@/hooks/useActivityTracker';
+import screenStyles from './DoubtScreen.module.css';
+import { usePageTop } from './usePageTop';
 type DoubtMode = 'menu' | 'ai' | 'online';
 
 export function Doubt() {
   useFeatureLifecycle('game.doubt');
   const [mode, setMode] = useState<DoubtMode>('menu');
+  usePageTop(mode);
+  const { language } = useGameLanguage();
+  const t = getDoubtStrings(language);
 
   if (mode === 'ai') {
     return <DoubtVsAI onBackToMenu={() => setMode('menu')} />;
@@ -25,16 +32,7 @@ export function Doubt() {
   }
 
   return (
-    <div style={{
-      position: 'fixed',
-      inset: 0,
-      display: 'flex',
-      flexDirection: 'column',
-      background: 'linear-gradient(to bottom, #111827, #000)',
-      overflow: 'auto',
-      fontFamily: 'system-ui, -apple-system, sans-serif',
-      padding: '1.25rem',
-    }}>
+    <div className={screenStyles.menu}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <Link
           href="/games"
@@ -45,9 +43,9 @@ export function Doubt() {
             fontWeight: 700,
           }}
         >
-          ← Back to Games
+          {t.menuBackToGames}
         </Link>
-        <div style={{ color: '#6b7280', fontSize: '0.875rem' }}>Doubt (ダウト)</div>
+        <div style={{ color: '#6b7280', fontSize: '0.875rem' }}>{t.menuTitle}</div>
       </div>
 
       <div style={{
@@ -67,10 +65,10 @@ export function Doubt() {
         }}>
           <div style={{ fontSize: '4rem', marginBottom: '0.75rem' }}>🃏</div>
           <h1 style={{ margin: 0, fontSize: '2rem', fontWeight: 900, color: '#fbbf24' }}>
-            Doubt (ダウト)
+            {t.menuTitle}
           </h1>
           <p style={{ marginTop: '0.75rem', color: '#9ca3af', fontSize: '1rem' }}>
-            Choose a mode to start playing.
+            {t.menuChooseMode}
           </p>
 
           <div style={{
@@ -93,7 +91,7 @@ export function Doubt() {
                 minWidth: '16rem',
               }}
             >
-              Play vs AI (3–6 players)
+              {t.menuVsAi}
             </button>
             <button
               onClick={() => setMode('online')}
@@ -108,12 +106,12 @@ export function Doubt() {
                 minWidth: '16rem',
               }}
             >
-              Online Room (3–6 players)
+              {t.menuOnline}
             </button>
           </div>
 
           <div style={{ marginTop: '1.25rem', color: '#6b7280', fontSize: '0.875rem', lineHeight: 1.6 }}>
-            Place 1–4 cards face-down and claim the required rank. If you suspect a bluff, call Doubt!
+            {t.menuDescription}
           </div>
         </div>
       </div>

@@ -63,9 +63,8 @@ export const POST = withActivityLog('next_api.kuizu.generate.POST', async (reque
     });
   } catch (error) {
     console.error('Error generating kuizu quiz:', error);
-    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
     return NextResponse.json(
-      { error: 'Failed to generate quiz', details: errorMessage },
+      { error: 'Failed to generate quiz' },
       { status: 500 }
     );
   }

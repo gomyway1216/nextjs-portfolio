@@ -18,8 +18,12 @@ import { getEnemyChar, getEnemyColor } from './Enemies';
 import {
   createGameState, getDirectionFromKey, getPlayerAttack, getPlayerDefense, processAction,
 } from './GameEngine';
-import { getMiniAdventureStrings } from './i18n';
+import {
+  getMiniAdventureStrings, localizeItemDescription, localizeItemName, localizeLogText,
+} from './i18n';
 import { getItemChar, getItemColor } from './Items';
+import { describeSight } from './Sight';
+import { SightPanel } from './SightPanel';
 import {
   ActionType, Direction, GameState, ItemType, MAX_FLOORS, MiniAdventureDifficulty,
   MAP_HEIGHT, MAP_WIDTH, StatusEffect, TileType, TORCH_MAX,
@@ -42,6 +46,17 @@ const TILE_COLORS: Record<TileType, string> = {
 
 const DIFFICULTIES: MiniAdventureDifficulty[] = ['easy', 'normal', 'hard'];
 
+// Whether the "in sight" panel is expanded: a per-browser convenience, so storage failures are ignored.
+const SIGHT_OPEN_KEY = 'mini-adventure:sight-open';
+
+function readSightOpen(): boolean {
+  try {
+    return typeof window === 'undefined' || window.localStorage.getItem(SIGHT_OPEN_KEY) !== '0';
+  } catch {
+    return true;
+  }
+}
+
 const MiniAdventure: React.FC = () => {
   useFeatureLifecycle('game.mini-adventure');
   const { language } = useGameLanguage();
@@ -54,7 +69,9 @@ const MiniAdventure: React.FC = () => {
   const [stats, setStats] = useState<GameStats>({ wins: 0, losses: 0, draws: 0 });
   const [showStartScreen, setShowStartScreen] = useState(true);
   const [difficulty, setDifficulty] = useState<MiniAdventureDifficulty>('normal');
+  const [showSight, setShowSight] = useState(readSightOpen);
   const gameContainerRef = useRef<HTMLDivElement>(null);
+  const logRef = useRef<HTMLDivElement>(null);
 
   // gameStateRef mirrors gameState synchronously so rapid dispatches (key
   // repeat before React commits a re-render) act on the latest snapshot
@@ -73,6 +90,16 @@ const MiniAdventure: React.FC = () => {
     setShowInventory(false);
     setSelectedItemIndex(null);
   }, [difficulty]);
+
+  const toggleSight = useCallback(() => {
+    const next = !showSight;
+    setShowSight(next);
+    try {
+      window.localStorage.setItem(SIGHT_OPEN_KEY, next ? '1' : '0');
+    } catch {
+      // Private mode or blocked storage: the choice just lasts for this visit.
+    }
+  }, [showSight]);
 
   const returnToMenu = useCallback(() => {
     gameStateRef.current = null;
@@ -128,6 +155,9 @@ const MiniAdventure: React.FC = () => {
   const handleKeyDown = useCallback((e: KeyboardEvent) => {
     if (!gameState || gameState.gameOver || showStartScreen) return;
 
+    // Space/Enter on the focused "in sight" toggle must only toggle it, not also wait or take the stairs.
+    if ((e.key === ' ' || e.key === 'Enter') && e.target instanceof Element && e.target.closest('[data-ma-sight]')) return;
+
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'w', 'a', 's', 'd', 'g', '.', '>', 'i', 'p', ' ', 'Escape'].includes(e.key)) {
       e.preventDefault();
     }
@@ -178,9 +208,20 @@ const MiniAdventure: React.FC = () => {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [handleKeyDown]);
 
+  // The start screen and the dungeon are separate blocks in the page's flow:
+  // open each at its top (the status cards are the dungeon's first row), and
+  // take the keyboard focus without letting that scroll the page.
   useEffect(() => {
-    if (gameContainerRef.current && !showStartScreen) gameContainerRef.current.focus();
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    if (gameContainerRef.current && !showStartScreen) gameContainerRef.current.focus({ preventScroll: true });
   }, [showStartScreen]);
+
+  // The log has a fixed height: keep its newest line in view when wrapped
+  // lines make the last few messages taller than that.
+  useEffect(() => {
+    const el = logRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [gameState]);
 
   // ---- Rendering ----
   const renderMap = () => {
@@ -261,7 +302,7 @@ const MiniAdventure: React.FC = () => {
 
     return (
       <>
-        <div className={styles.hud}>
+        <div className={styles.hud} data-ma-hud="">
           <div className={styles.statCard}>
             <div className={styles.statHead}><Heart size={13} color="var(--ma-hp)" />{t.hp}</div>
             <div className={styles.statValue}>{Math.max(0, player.hp)}/{player.maxHp}</div>
@@ -293,10 +334,10 @@ const MiniAdventure: React.FC = () => {
           </span>
           <span className={styles.metaPill}><Timer size={12} /> {turn}</span>
           {player.status !== StatusEffect.NONE && (
-            <span className={`${styles.metaPill} ${styles.statusPill}`}>{player.status}</span>
+            <span className={`${styles.metaPill} ${styles.statusPill}`}>{t.sight.status[player.status]}</span>
           )}
           {player.pet && (
-            <span className={`${styles.metaPill} ${styles.petPill}`}><PawPrint size={12} /> {player.pet.replace(/_/g, ' ')}</span>
+            <span className={`${styles.metaPill} ${styles.petPill}`}><PawPrint size={12} /> {t.petNames[player.pet]}</span>
           )}
         </div>
       </>
@@ -307,7 +348,7 @@ const MiniAdventure: React.FC = () => {
     if (!gameState) return null;
     const recent = gameState.messages.slice(-6);
     return (
-      <div className={styles.log} aria-live="polite">
+      <div ref={logRef} className={styles.log} aria-live="polite">
         {recent.map((msg, i) => (
           <div
             key={`${msg.turn}-${i}`}
@@ -317,7 +358,7 @@ const MiniAdventure: React.FC = () => {
               msg.type === 'important' ? styles.logImportant : styles.logInfo
             }`}
           >
-            {msg.text}
+            {localizeLogText(msg.text, language)}
           </div>
         ))}
       </div>
@@ -392,8 +433,8 @@ const MiniAdventure: React.FC = () => {
 
           <div className={styles.equipBox}>
             <span className={styles.equipLabel}>{t.equipped}</span>
-            <span style={{ color: 'var(--ma-atk)' }}>{t.weapon}: {player.weapon?.name || t.none}</span>
-            <span style={{ color: 'var(--ma-def)' }}>{t.armor}: {player.armor?.name || t.none}</span>
+            <span style={{ color: 'var(--ma-atk)' }}>{t.weapon}: {player.weapon ? localizeItemName(player.weapon, language) : t.none}</span>
+            <span style={{ color: 'var(--ma-def)' }}>{t.armor}: {player.armor ? localizeItemName(player.armor, language) : t.none}</span>
           </div>
 
           {player.inventory.length === 0 ? (
@@ -409,12 +450,12 @@ const MiniAdventure: React.FC = () => {
                   onClick={() => setSelectedItemIndex(i)}
                 >
                   <span className={styles.itemGlyph} style={{ color: getItemColor(item) }}>{getItemChar(item)}</span>
-                  <span className={styles.itemName}>{item.name}</span>
+                  <span className={styles.itemName}>{localizeItemName(item, language)}</span>
                   {item.type === ItemType.EGG && item.eggTurns !== undefined && (
                     <span className={styles.itemMeta}>{item.eggTurns}/60</span>
                   )}
                   {item.description && item.type !== ItemType.EGG && (
-                    <span className={styles.itemMeta}>{item.description}</span>
+                    <span className={styles.itemMeta}>{localizeItemDescription(item, language)}</span>
                   )}
                 </button>
               ))}
@@ -563,6 +604,15 @@ const MiniAdventure: React.FC = () => {
           {renderInventory()}
           {renderGameOver()}
         </div>
+
+        {gameState && (
+          <SightPanel
+            enemies={describeSight(gameState)}
+            open={showSight}
+            onToggle={toggleSight}
+            t={t}
+          />
+        )}
 
         {renderMessages()}
         {renderControls()}

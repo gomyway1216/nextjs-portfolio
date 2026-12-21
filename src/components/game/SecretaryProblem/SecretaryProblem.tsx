@@ -16,6 +16,8 @@ export const SecretaryProblem = () => {
   const [tab, setTab] = useState<Tab>('play');
   const [infoOpen, setInfoOpen] = useState(false);
   const [stats, setStats] = useState<GameStats>({ wins: 0, losses: 0, draws: 0 });
+  // Kept beside the stats so both survive a tab switch and reset together.
+  const [ruleWins, setRuleWins] = useState(0);
 
   return (
     <div className={styles.root}>
@@ -54,13 +56,21 @@ export const SecretaryProblem = () => {
           </button>
         </div>
 
+        {/* Both panels stay mounted (the inactive one is hidden) so switching tabs
+            never drops the round in progress, its result or a finished simulation. */}
         <div
           role="tabpanel"
           id="sp-panel-play"
           aria-labelledby="sp-tab-play"
           hidden={tab !== 'play'}
         >
-          {tab === 'play' && <PlayTab t={t} stats={stats} setStats={setStats} />}
+          <PlayTab
+            t={t}
+            stats={stats}
+            setStats={setStats}
+            ruleWins={ruleWins}
+            setRuleWins={setRuleWins}
+          />
         </div>
         <div
           role="tabpanel"
@@ -68,7 +78,7 @@ export const SecretaryProblem = () => {
           aria-labelledby="sp-tab-sim"
           hidden={tab !== 'sim'}
         >
-          {tab === 'sim' && <SimTab t={t} />}
+          <SimTab t={t} />
         </div>
       </div>
 

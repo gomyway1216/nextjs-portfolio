@@ -5,6 +5,8 @@ import { KUIZU_CUSTOM_QUIZZES_COLLECTION } from '../../../constants';
 import type { Quiz, CreateCustomQuizInput } from '@/types/kuizu';
 
 import { withActivityLog } from '@/app/api/_lib/withActivityLog';
+import { isPasscodeSatisfied } from '@/app/api/_lib/sharePasscode';
+
 interface RouteParams {
   params: Promise<{ quizId: string }>;
 }
@@ -13,8 +15,6 @@ interface RouteParams {
 export const GET = withActivityLog('next_api.kuizu.custom.quizId.GET', async (request: NextRequest, { params }: RouteParams) => {
   try {
     const { quizId } = await params;
-    const { searchParams } = new URL(request.url);
-    const verified = searchParams.get('verified') === 'true';
 
     const db = getFirestore();
     const quizDoc = await db.collection(KUIZU_CUSTOM_QUIZZES_COLLECTION).doc(quizId).get();
@@ -25,8 +25,15 @@ export const GET = withActivityLog('next_api.kuizu.custom.quizId.GET', async (re
 
     const data = quizDoc.data()!;
 
-    // If quiz has passcode and user hasn't verified, return limited info
-    if (data.hasPasscode && !verified) {
+    // The passcode itself, sent on every request and hash-compared here, is
+    // the proof (as for kaimono lists). A `?verified=true` query param was the
+    // client's own claim and could be appended to skip the passcode.
+    const passcodeOk = isPasscodeSatisfied(
+      Boolean(data.hasPasscode),
+      data.passcodeHash,
+      request.headers.get('x-share-passcode'),
+    );
+    if (!passcodeOk) {
       return NextResponse.json({
         requiresPasscode: true,
         id: quizDoc.id,

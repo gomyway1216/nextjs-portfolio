@@ -32,11 +32,13 @@ const cache = {
   keys: async () => [...entries.keys()].map((url) => ({ url })),
 };
 
-let fetchMock: ReturnType<typeof vi.fn>;
+// The fetch calls made while the worker started up, copied at the end of
+// beforeAll: clearMocks empties fetchMock.mock.calls before every test.
+let startupFetchCalls: unknown[][] = [];
 let nnue: { isNnueWeightsLoaded: () => boolean };
 
 const weightsFetchCount = () =>
-  fetchMock.mock.calls.filter((call) => String(call[0]) === WEIGHTS_URL).length;
+  startupFetchCalls.filter((call) => String(call[0]) === WEIGHTS_URL).length;
 
 beforeAll(async () => {
   const weights = readFileSync(join(process.cwd(), 'public', WEIGHTS_URL.slice(1)));
@@ -47,7 +49,7 @@ beforeAll(async () => {
     arrayBuffer: async () => body,
   });
 
-  fetchMock = vi.fn(async (url: unknown) => {
+  const fetchMock = vi.fn(async (url: unknown) => {
     if (String(url) !== WEIGHTS_URL) return { ok: false, status: 404 };
     // Reaching here means the cache was ignored; fail loudly rather than
     // silently passing on a successful re-download.
@@ -62,6 +64,7 @@ beforeAll(async () => {
   nnue = await import('@/components/game/ShogiImproved/wasmEngine');
 
   for (let i = 0; i < 200 && !nnue.isNnueWeightsLoaded(); i++) await sleep(20);
+  startupFetchCalls = [...fetchMock.mock.calls];
 }, 30_000);
 
 afterAll(() => {

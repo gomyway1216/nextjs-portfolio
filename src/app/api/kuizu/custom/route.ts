@@ -125,9 +125,8 @@ export const POST = withActivityLog('next_api.kuizu.custom.POST', async (request
     );
   } catch (error) {
     console.error('Error creating custom quiz:', error);
-    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
     return NextResponse.json(
-      { error: 'Failed to create custom quiz', details: errorMessage },
+      { error: 'Failed to create custom quiz' },
       { status: 500 }
     );
   }

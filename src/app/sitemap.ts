@@ -1,8 +1,9 @@
 import type { MetadataRoute } from 'next';
 import { getFirestore } from '@/lib/firebase-admin';
+import { withReadDeadline } from '@/lib/firestoreDeadline';
 import { POSTS_COLLECTION } from '@/app/api/constants';
 import { games } from '@/components/game/constants/games';
-import { getProjectPath } from '@/lib/projectRoutes';
+import { buildProjectSlugMap, getProjectPath } from '@/lib/projectRoutes';
 import { getProjectsServer } from '@/lib/projects/getProjectsServer';
 import { getSlugMapSafe } from '@/lib/blog/getSlugIndexServer';
 import { SITE_URL } from '@/lib/siteConfig';
@@ -23,10 +24,13 @@ interface BlogEntry {
 
 async function getPublicPosts(): Promise<BlogEntry[]> {
   try {
-    const snapshot = await getFirestore()
-      .collection(POSTS_COLLECTION)
-      .where('isPublic', '==', true)
-      .get();
+    const snapshot = await withReadDeadline(
+      getFirestore()
+        .collection(POSTS_COLLECTION)
+        .where('isPublic', '==', true)
+        .get(),
+      'sitemap posts query',
+    );
 
     return snapshot.docs.map((doc) => {
       const data = doc.data();
@@ -51,7 +55,9 @@ async function getPublicPosts(): Promise<BlogEntry[]> {
 
 async function getPublicProjects() {
   try {
-    return await getProjectsServer();
+    // Bounded like the posts query: without it one hung read held the
+    // whole sitemap for minutes.
+    return await withReadDeadline(getProjectsServer(), 'sitemap projects query');
   } catch (error) {
     console.error('[sitemap] Failed to load projects:', error);
     return [];
@@ -126,8 +132,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ];
   });
 
+  const projectSlugMap = buildProjectSlugMap(projects);
   const projectRoutes: MetadataRoute.Sitemap = projects.map((project) => ({
-    url: `${SITE_URL}${getProjectPath(project.id)}`,
+    url: `${SITE_URL}${getProjectPath(project, projectSlugMap)}`,
     lastModified: project.date ? new Date(project.date) : undefined,
     changeFrequency: 'monthly',
     priority: 0.7,

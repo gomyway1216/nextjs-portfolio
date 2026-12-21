@@ -1,0 +1,3603 @@
+/* Medal Pusher styles. Panels follow the --games-route-* theme vars (light + dark);
+   the cabinet is a fixed arcade palette that reads in both. */
+
+.root {
+  --mp-gold: #f6c544;
+  --mp-cabinet: #1a0f3d;
+  --mp-screen: #060312;
+  --mp-neon: #7df0ff;
+  /* Result text on the panels: at least 4.5:1 on the light surfaces (dark values below). */
+  --mp-win-text: #15803d;
+  --mp-lose-text: #b91c1c;
+  /* Chart lines and their labels: at least 4.5:1 on the light chart surface (dark values below). */
+  --mp-s-centre: #a16207;
+  --mp-s-anywhere: #0369a1;
+  --mp-s-between: #7e22ce;
+  --mp-s-edges: #b91c1c;
+  /* The parts of the field diagram, on the theme's own surface. */
+  --mp-d-table: #bfdbfe;
+  --mp-d-pusher: #cbd5e1;
+  --mp-d-panel: #ddd6fe;
+  --mp-d-line: #334155;
+  --mp-d-lost: #b91c1c;
+  --mp-d-won: #a16207;
+  --mp-d-gate: #0e7490;
+  /* A medal on the diagram: copper-nickel grey, its outline at least 3:1 on the table it lies on. */
+  --mp-d-medal: #64748b;
+
+  min-height: 100%;
+  color: var(--games-route-fg);
+  padding: clamp(1rem, 3vw, 2rem) clamp(0.75rem, 3vw, 1.5rem) 3rem;
+}
+:global(html.dark) .root {
+  --mp-win-text: #4ade80;
+  --mp-lose-text: #f87171;
+  --mp-s-centre: #fbbf24;
+  --mp-s-anywhere: #38bdf8;
+  --mp-s-between: #c084fc;
+  --mp-s-edges: #f87171;
+  --mp-d-table: #1e3a5f;
+  --mp-d-pusher: #475569;
+  --mp-d-panel: #3b2a6b;
+  --mp-d-line: #cbd5e1;
+  --mp-d-lost: #f87171;
+  --mp-d-won: #fbbf24;
+  --mp-d-gate: #67e8f9;
+  --mp-d-medal: #cbd5e1;
+}
+.shell {
+  max-width: 1160px;
+  margin: 0 auto;
+}
+.header {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.title {
+  margin: 0;
+  font-size: clamp(1.6rem, 5vw, 2.2rem);
+  font-weight: 820;
+  letter-spacing: -0.02em;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  /* The machine's name is never broken inside a word (「スロットマシ｜ン」): its words are kept whole, and 遊び方
+     moves under it when they do not fit beside it. */
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+/* On the narrowest phones the name is a size smaller, so the longest (「スリーカードポーカー」) fits a line. */
+@media (max-width: 360px) {
+  .title {
+    font-size: 1.4rem;
+  }
+}
+.titleMedal {
+  flex: none;
+  width: 1em;
+  height: 1em;
+}
+/* The way back to the medal center's front, over the machine's name. */
+.centerLink {
+  display: inline-flex;
+  gap: 0.3em;
+  align-items: center;
+  min-height: 44px;
+  margin-bottom: 0.1rem;
+  color: var(--games-route-fg);
+  font-weight: 700;
+  font-size: 0.95rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.centerLink:focus-visible {
+  outline: 2px solid var(--games-route-fg);
+  outline-offset: 2px;
+}
+.subtitle {
+  margin: 0.4rem 0 0;
+  color: var(--games-route-muted);
+  max-width: 66ch;
+  line-height: 1.55;
+  font-size: 0.95rem;
+}
+
+/* ---------- Tabs & buttons ---------- */
+.tabs {
+  display: inline-flex;
+  gap: 0.25rem;
+  margin: 1.25rem 0;
+  padding: 0.25rem;
+  background: var(--games-route-surface);
+  border: 1px solid var(--games-route-border);
+  border-radius: 999px;
+}
+.tab {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--games-route-muted);
+  font-weight: 700;
+  font-size: 0.9rem;
+  padding: 0.5rem 1.05rem;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.tab:hover {
+  color: var(--games-route-fg);
+}
+.tab[aria-selected='true'] {
+  background: var(--mp-gold);
+  color: #1a1200;
+  box-shadow: 0 2px 10px rgba(246, 197, 68, 0.4);
+}
+.tab:focus-visible,
+.btn:focus-visible,
+.select:focus-visible,
+.slider:focus-visible {
+  outline: 2px solid var(--games-route-fg);
+  outline-offset: 2px;
+}
+@media (max-width: 420px) {
+  .tab {
+    padding: 0.5rem 0.75rem;
+    font-size: 0.84rem;
+  }
+}
+/* Four tabs across the narrowest phones. */
+@media (max-width: 359px) {
+  .tab {
+    padding: 0.5rem 0.5rem;
+    font-size: 0.8rem;
+  }
+}
+.btn {
+  appearance: none;
+  border: 1px solid var(--games-route-border);
+  background: var(--games-route-surface-raised);
+  color: var(--games-route-fg);
+  border-radius: 11px;
+  padding: 0.6rem 1.05rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.btn:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.btnRun {
+  background: linear-gradient(180deg, #1fbf5a, #12a049);
+  /* Dark on green: white is under 3.5:1 on this gradient. */
+  color: #04140a;
+  border-color: transparent;
+}
+.btnRun:disabled {
+  background: var(--games-route-surface-raised);
+  color: var(--games-route-muted);
+}
+
+/* ---------- The cabinet ---------- */
+.machine {
+  display: grid;
+  grid-template-columns: minmax(0, 640px) minmax(240px, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+@media (max-width: 980px) {
+  .machine {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* The day's bonus plate comes between the cabinet and the tally. Where there are two columns the cabinet fills
+   the first from top to bottom, and the plate and the tally share the second, the plate on top. */
+@media (min-width: 981px) {
+  .machine {
+    grid-template-rows: auto 1fr;
+  }
+  .cabinet {
+    grid-row: 1 / span 2;
+  }
+}
+.cabinet {
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 10px;
+  border-radius: 24px;
+  border: 3px solid #b88a1e;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0) 12%),
+    linear-gradient(180deg, #3a1f86 0%, var(--mp-cabinet) 38%, #0e0726 100%);
+  box-shadow:
+    inset 0 0 0 2px #0a0520,
+    inset 0 0 0 4px rgba(255, 214, 92, 0.35),
+    0 18px 40px rgba(20, 8, 60, 0.5);
+  color: #f4f0ff;
+}
+/* A strip of bulbs across the top and the bottom of the cabinet. The bulbs stay where they are;
+   a band of light travels along them, so each brightens and dims in turn after its neighbour. */
+.bulbs {
+  position: relative;
+  height: 12px;
+  margin: 0 6px;
+  background-image: radial-gradient(circle at 50% 50%, #5a4691 0 3.4px, transparent 4px);
+  background-size: 18px 12px;
+  background-position: 0 0;
+}
+.bulbs::before,
+.bulbs::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(circle at 50% 50%, #fff7c2 0 2.6px, #ffd65c 3.4px, rgba(255, 214, 92, 0.35) 5px, transparent 6px);
+  background-size: 36px 12px;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 50%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 50%, transparent 100%);
+  -webkit-mask-size: 144px 100%;
+  mask-size: 144px 100%;
+  -webkit-mask-repeat: repeat-x;
+  mask-repeat: repeat-x;
+  animation: mp-travel 3.2s linear infinite;
+}
+.bulbs::after {
+  background-image: radial-gradient(circle at 50% 50%, #ffe0f1 0 2.6px, #ff7cc0 3.4px, rgba(255, 124, 192, 0.35) 5px, transparent 6px);
+  background-position: 18px 0;
+  /* The pink bulbs sit between the yellow ones and light half a band later. */
+  animation-delay: -1.6s;
+}
+.cabinet[data-banner='jackpot'] .bulbs::before,
+.cabinet[data-banner='jackpot'] .bulbs::after,
+.cabinet[data-banner='fever'] .bulbs::before,
+.cabinet[data-banner='fever'] .bulbs::after {
+  animation-duration: 0.9s;
+}
+.cabinet[data-banner='jackpot'] .bulbs::after,
+.cabinet[data-banner='fever'] .bulbs::after {
+  animation-delay: -0.45s;
+}
+/* The band of light moves one full length along the strip, then starts again unseen. */
+@keyframes mp-travel {
+  from {
+    -webkit-mask-position: 0 0;
+    mask-position: 0 0;
+  }
+  to {
+    -webkit-mask-position: 144px 0;
+    mask-position: 144px 0;
+  }
+}
+.marquee {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 6px;
+  padding: 0.5rem 0.8rem;
+  border-radius: 14px 14px 6px 6px;
+  border: 2px solid #ffd65c;
+  background:
+    radial-gradient(120% 180% at 20% 0%, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0) 55%),
+    linear-gradient(180deg, #e0277f, #7d0f52);
+  box-shadow: inset 0 -6px 12px rgba(40, 0, 30, 0.5);
+}
+.logo {
+  display: grid;
+  line-height: 1.05;
+  min-width: 0;
+}
+.logoMain {
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: 0.08em;
+  font-size: clamp(1rem, 4.6vw, 1.7rem);
+  color: #fff3a8;
+  -webkit-text-stroke: 1px #7a3b00;
+  text-shadow:
+    0 0 10px rgba(255, 240, 160, 0.9),
+    0 3px 0 #4e0733;
+  white-space: nowrap;
+}
+.logoSub {
+  font-size: clamp(0.56rem, 2.2vw, 0.78rem);
+  font-weight: 800;
+  letter-spacing: 0.32em;
+  color: #ffe0f1;
+  white-space: nowrap;
+}
+.jackpotBox {
+  display: grid;
+  justify-items: center;
+  gap: 0;
+  padding: 0.2rem 0.75rem 0.25rem;
+  border-radius: 10px;
+  border: 2px solid #ffd65c;
+  background: linear-gradient(180deg, #1c0b2e, #0a0414);
+  box-shadow: 0 0 14px rgba(255, 214, 92, 0.45);
+}
+.jackpotLabel {
+  font-size: 0.62rem;
+  font-weight: 900;
+  letter-spacing: 0.2em;
+  color: #ffd65c;
+}
+.jackpotValue {
+  font-variant-numeric: tabular-nums;
+  font-weight: 900;
+  font-size: clamp(1.3rem, 5.4vw, 2rem);
+  line-height: 1;
+  color: #ffe98a;
+  text-shadow: 0 0 12px rgba(255, 214, 92, 0.85);
+}
+.cabinet[data-banner='jackpot'] .jackpotBox,
+.cabinet[data-banner='jackpot'] .marquee {
+  animation: mp-flash 0.7s ease-in-out infinite alternate;
+}
+
+/* The screen */
+.screen {
+  position: relative;
+  display: grid;
+  gap: 0.3rem;
+  margin-top: 8px;
+  padding: 0.5rem 0.55rem 0.5rem;
+  border-radius: 12px;
+  border: 3px solid #1b1140;
+  outline: 2px solid #6d4fe0;
+  background: radial-gradient(120% 120% at 50% 20%, #26107a 0%, #100538 55%, var(--mp-screen) 100%);
+  overflow: hidden;
+  isolation: isolate;
+}
+.screen[data-mode='sugoroku'] {
+  background: radial-gradient(120% 120% at 50% 20%, #0b6a4a 0%, #053225 55%, var(--mp-screen) 100%);
+}
+.screen[data-mode='chest'] {
+  background: radial-gradient(120% 120% at 50% 20%, #8a4a0c 0%, #3a1d04 55%, var(--mp-screen) 100%);
+}
+/* Rays turning slowly behind whatever is on. */
+.rays {
+  position: absolute;
+  z-index: -1;
+  left: 50%;
+  top: 42%;
+  width: 180%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  background: repeating-conic-gradient(rgba(255, 255, 255, 0.07) 0deg 9deg, rgba(255, 255, 255, 0) 9deg 18deg);
+  animation: mp-turn 40s linear infinite;
+}
+.screen[data-banner='line'] .rays,
+.screen[data-banner='ball'] .rays,
+.screen[data-banner='medals'] .rays,
+.screen[data-banner='towers'] .rays,
+.screen[data-banner='fever'] .rays,
+.screen[data-banner='jackpot'] .rays {
+  background: repeating-conic-gradient(rgba(255, 226, 120, 0.3) 0deg 9deg, rgba(255, 255, 255, 0) 9deg 18deg);
+  animation-duration: 6s;
+}
+/* The monitor has modes, as a real machine's has: the world round whatever game is on. Each has its own backdrop,
+   its own light (--mp-glow, which the cabinet also lights the medals in front of the screen with) and its own frame
+   of lamps. The everyday mode leaves each game the colour it has above. */
+.screen[data-monitor='chance'] {
+  background:
+    radial-gradient(90% 70% at 50% 108%, rgba(255, 246, 190, 0.5) 0%, rgba(255, 214, 92, 0) 70%),
+    radial-gradient(120% 120% at 50% 12%, #ffcf4a 0%, #b97400 48%, #3d2200 100%);
+}
+.screen[data-monitor='fever'] {
+  background:
+    radial-gradient(90% 70% at 50% 108%, rgba(255, 170, 120, 0.55) 0%, rgba(255, 120, 80, 0) 70%),
+    radial-gradient(120% 120% at 50% 12%, #ff5a3c 0%, #b1123f 50%, #3a0520 100%);
+}
+/* The ball's lottery is no picture: the monitor gives way to a window on the machine itself, a dark chamber of
+   brushed steel lit from above, with the wheel or the bowls standing in it. */
+.screen[data-monitor='challenge'] {
+  background:
+    radial-gradient(70% 60% at 32% 0%, rgba(63, 224, 200, 0.34) 0%, rgba(63, 224, 200, 0) 70%),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.035) 0 1px, rgba(255, 255, 255, 0) 1px 5px),
+    linear-gradient(180deg, #1c2733 0%, #0d131b 58%, #05080d 100%);
+}
+.screen[data-monitor='jackpot'] {
+  background:
+    linear-gradient(180deg, #3d2200 0%, rgba(61, 34, 0, 0.85) 16%, rgba(61, 34, 0, 0) 34%),
+    radial-gradient(100% 80% at 50% 56%, rgba(255, 255, 255, 0.55) 0%, rgba(255, 242, 189, 0) 62%),
+    radial-gradient(120% 120% at 50% 12%, #fff2bd 0%, #e2a917 46%, #5a3a00 100%);
+}
+/* The rays are the monitor's own graphics. The chamber has none: it is lit by lamps, not by a picture. */
+.screen[data-monitor='challenge'] .rays {
+  display: none;
+}
+.screen[data-monitor='chance'] .rays,
+.screen[data-monitor='fever'] .rays,
+.screen[data-monitor='jackpot'] .rays {
+  background: repeating-conic-gradient(rgba(255, 255, 255, 0.2) 0deg 9deg, rgba(255, 255, 255, 0) 9deg 18deg);
+}
+/* The frame of lamps inside the bezel, along the top and the bottom of the monitor: a row of round lamps in the
+   mode's colour. They are steady. For a player who has not asked for less motion, a band of brighter light runs
+   along them (below), no lamp brightening oftener than the gold lamps of the hold flash. */
+.frameLamps {
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  pointer-events: none;
+}
+.frameLamps::before,
+.frameLamps::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: max(3px, 1.1cqw);
+  background: radial-gradient(circle, var(--mp-glow, #5b7cff) 0 34%, rgba(0, 0, 0, 0) 40%) 0 50% / max(7px, 2.6cqw) 100% repeat-x;
+  opacity: 0.55;
+}
+.frameLamps::before {
+  top: max(1px, 0.3cqw);
+}
+.frameLamps::after {
+  bottom: max(1px, 0.3cqw);
+}
+.screen[data-monitor='normal'] .frameLamps::before,
+.screen[data-monitor='normal'] .frameLamps::after {
+  opacity: 0.3;
+}
+.screen[data-monitor='jackpot'] .frameLamps::before,
+.screen[data-monitor='jackpot'] .frameLamps::after,
+.screen[data-monitor='fever'] .frameLamps::before,
+.screen[data-monitor='fever'] .frameLamps::after {
+  opacity: 0.95;
+}
+/* The glass in front of it all: the monitor is a panel behind a pane, with the fine lines of the panel, the shade
+   of the bezel round its edge and a band of the room's light across it. The chamber is not a panel, so it has the
+   pane and the light on it without the lines. */
+.glass {
+  position: absolute;
+  z-index: 6;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(112deg, rgba(255, 255, 255, 0) 30%, rgba(255, 255, 255, 0.09) 38%, rgba(255, 255, 255, 0.02) 46%, rgba(255, 255, 255, 0) 47%, rgba(255, 255, 255, 0.05) 60%, rgba(255, 255, 255, 0) 66%),
+    radial-gradient(130% 120% at 50% 50%, rgba(0, 0, 0, 0) 62%, rgba(0, 0, 0, 0.42) 100%),
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.1) 0 1px, rgba(0, 0, 0, 0) 1px 3px);
+}
+.screen[data-monitor='challenge'] .glass {
+  background:
+    linear-gradient(112deg, rgba(255, 255, 255, 0) 30%, rgba(255, 255, 255, 0.11) 38%, rgba(255, 255, 255, 0.02) 46%, rgba(255, 255, 255, 0) 47%, rgba(255, 255, 255, 0.06) 60%, rgba(255, 255, 255, 0) 66%),
+    radial-gradient(130% 120% at 50% 50%, rgba(0, 0, 0, 0) 58%, rgba(0, 0, 0, 0.55) 100%);
+}
+/* Changing gear. When the monitor goes from one mode to another, two shutters close over it from the top and the
+   bottom, the name of the mode it is going to is up on them for a moment, and they open on it. It is drawn only
+   for a player who has not asked for less motion; without it the mode simply changes. */
+.gear {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .frameLamps::before,
+  .frameLamps::after {
+    -webkit-mask: linear-gradient(90deg, rgba(0, 0, 0, 0.35) 0 30%, #000 50%, rgba(0, 0, 0, 0.35) 70% 100%) 0 0 / 50% 100% repeat-x;
+    mask: linear-gradient(90deg, rgba(0, 0, 0, 0.35) 0 30%, #000 50%, rgba(0, 0, 0, 0.35) 70% 100%) 0 0 / 50% 100% repeat-x;
+    animation: mp-frame-chase calc(var(--mp-gold-flash, 0.5s) * 4) linear infinite;
+  }
+  .frameLamps::after {
+    animation-direction: reverse;
+  }
+  .screen[data-monitor='chance'] .frameLamps::before,
+  .screen[data-monitor='chance'] .frameLamps::after,
+  .screen[data-monitor='challenge'] .frameLamps::before,
+  .screen[data-monitor='challenge'] .frameLamps::after {
+    animation-duration: calc(var(--mp-gold-flash, 0.5s) * 2.5);
+  }
+  .screen[data-monitor='fever'] .frameLamps::before,
+  .screen[data-monitor='fever'] .frameLamps::after,
+  .screen[data-monitor='jackpot'] .frameLamps::before,
+  .screen[data-monitor='jackpot'] .frameLamps::after {
+    animation-duration: calc(var(--mp-gold-flash, 0.5s) * 1.5);
+  }
+  .gear {
+    position: absolute;
+    z-index: 7;
+    inset: 0;
+    display: block;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .shutter {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 50.5%;
+    background:
+      repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.1) 0 1px, rgba(0, 0, 0, 0.16) 1px 2px, rgba(0, 0, 0, 0) 2px 9px),
+      linear-gradient(180deg, #5d6878 0%, #2c3440 100%);
+    animation: mp-shutter 0.8s cubic-bezier(0.5, 0, 0.3, 1) forwards;
+  }
+  .shutter[data-side='top'] {
+    top: 0;
+    --mp-away: -102%;
+    border-bottom: max(2px, 0.7cqw) solid var(--mp-glow, #5b7cff);
+  }
+  .shutter[data-side='bottom'] {
+    bottom: 0;
+    --mp-away: 102%;
+    border-top: max(2px, 0.7cqw) solid var(--mp-glow, #5b7cff);
+  }
+  .gear[data-to='jackpot'] .shutter,
+  .gear[data-to='chance'] .shutter {
+    background:
+      repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.16) 0 1px, rgba(0, 0, 0, 0.12) 1px 2px, rgba(0, 0, 0, 0) 2px 9px),
+      linear-gradient(180deg, #ffd65c 0%, #9a6a05 100%);
+  }
+  .gear[data-to='fever'] .shutter {
+    background:
+      repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.14) 0 1px, rgba(0, 0, 0, 0.14) 1px 2px, rgba(0, 0, 0, 0) 2px 9px),
+      linear-gradient(180deg, #ff6a4f 0%, #8f0f35 100%);
+  }
+  .gearTitle {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    padding: 0.12em 0.7em;
+    border-radius: 0.3em;
+    border: max(1px, 0.5cqw) solid var(--mp-glow, #5b7cff);
+    background: #05080d;
+    color: #ffffff;
+    font-size: clamp(0.7rem, 4.2cqw, 1.7rem);
+    font-weight: 900;
+    font-style: italic;
+    letter-spacing: 0.08em;
+    white-space: nowrap;
+    transform: translate(-50%, -50%);
+    animation: mp-gear-title 0.8s linear forwards;
+  }
+}
+/* The band of light runs one lamp-group along in each turn of the animation. */
+@keyframes mp-frame-chase {
+  to {
+    -webkit-mask-position: 100% 0;
+    mask-position: 100% 0;
+  }
+}
+/* Away, shut, held shut, and away again. */
+@keyframes mp-shutter {
+  0% {
+    transform: translateY(var(--mp-away));
+  }
+  28%,
+  62% {
+    transform: translateY(0);
+  }
+  100% {
+    transform: translateY(var(--mp-away));
+  }
+}
+@keyframes mp-gear-title {
+  0%,
+  22% {
+    opacity: 0;
+  }
+  30%,
+  60% {
+    opacity: 1;
+  }
+  70%,
+  100% {
+    opacity: 0;
+  }
+}
+/* How a reach is dressed. All of it is decoration, so none of it is on for a player who asked for less motion:
+   the caption's words are the whole of a reach then. */
+@media (prefers-reduced-motion: no-preference) {
+  /* A reach turns the rays red and quickens them. A long reach turns the screen red and the rays through three colours, faster still. */
+  .screen[data-banner='reach'] .rays {
+    background: repeating-conic-gradient(rgba(255, 92, 132, 0.36) 0deg 9deg, rgba(255, 255, 255, 0) 9deg 18deg);
+    animation-duration: 9s;
+  }
+  .screen[data-banner='superReach'] {
+    background: radial-gradient(120% 120% at 50% 20%, #a3122f 0%, #3d0614 55%, var(--mp-screen) 100%);
+  }
+  .screen[data-banner='superReach'] .rays {
+    background: repeating-conic-gradient(
+      rgba(255, 226, 120, 0.46) 0deg 10deg,
+      rgba(255, 255, 255, 0) 10deg 20deg,
+      rgba(255, 124, 192, 0.46) 20deg 30deg,
+      rgba(255, 255, 255, 0) 30deg 40deg,
+      rgba(125, 240, 255, 0.46) 40deg 50deg,
+      rgba(255, 255, 255, 0) 50deg 60deg
+    );
+    animation-duration: 3.5s;
+  }
+  /* The two reels that stopped alike flash while the centre decides it. */
+  .screen[data-banner='reach'] .reel:not(:nth-child(2))::before,
+  .screen[data-banner='superReach'] .reel:not(:nth-child(2))::before {
+    animation: mp-glow 0.45s ease-in-out infinite alternate;
+  }
+  .screen[data-banner='superReach'] .reel:not(:nth-child(2))::before {
+    animation-duration: 0.34s;
+  }
+  /* A long reach draws slowly in on the reels, and lets go at once when the centre stops. They leave the stage and come back to it as gently. */
+  .reels {
+    scale: 1;
+    transition:
+      scale 0.25s ease-out,
+      opacity 0.25s ease-out,
+      transform 0.25s ease-out;
+  }
+  .screen[data-banner='superReach'] .reels {
+    scale: 1.08;
+    transition: scale 2.4s ease-in-out 0.4s;
+  }
+  .reels[data-hidden='true'] {
+    transition:
+      opacity 0.25s ease-out,
+      transform 0.25s ease-out,
+      visibility 0s linear 0.25s;
+  }
+  .cabinet[data-banner='superReach'] .bulbs::before,
+  .cabinet[data-banner='superReach'] .bulbs::after {
+    animation-duration: 1.4s;
+  }
+  .cabinet[data-banner='superReach'] .bulbs::after {
+    animation-delay: -0.7s;
+  }
+}
+@keyframes mp-turn {
+  to {
+    rotate: 1turn;
+  }
+}
+.screenTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.screenTitle {
+  padding: 0.12rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 214, 92, 0.7);
+  background: rgba(10, 5, 32, 0.7);
+  color: #ffe98a;
+  font-size: clamp(0.66rem, 2.6vw, 0.86rem);
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+}
+.stock {
+  display: flex;
+  align-items: center;
+  gap: clamp(0.15rem, 0.8vw, 0.3rem);
+  /* On a screen too narrow for the title and every lamp, the lamps give way instead of widening the screen. */
+  min-width: 0;
+}
+.stockLabel {
+  flex: none;
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: #e6e0ff;
+}
+.lamp {
+  width: clamp(0.8rem, 3.4vw, 1.05rem);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px solid #7a6cc0;
+  background: #1a1238;
+}
+.lamp[data-lit='true'] {
+  border-color: #fff3b0;
+  background: #ffd65c;
+  box-shadow: 0 0 10px rgba(255, 214, 92, 0.9);
+}
+/* Chance time. The lamp of a held spin that is gold flashes, and a strip under the title says so for as long as
+   chance time lasts: what it is called, what a gold spin pays, how many are left. A gold spin outside chance time,
+   one the lucky lamp made, has the same pill in the same place while it is on the screen, in gold, with only its
+   name and what it pays: a tag on that spin. One flash of a lamp, from bright to bright, takes --mp-gold-flash,
+   which the screen sets from the cabinet's own rate (twice a second, well under the three a second that are safe
+   to look at). With motion reduced the lamp does not flash: it is steadily gold. */
+.lamp[data-gold='true'] {
+  border-color: #ffffff;
+  background: #fffbe0;
+  box-shadow:
+    0 0 6px #ffffff,
+    0 0 16px rgba(255, 214, 92, 1);
+}
+.chance {
+  position: absolute;
+  z-index: 3;
+  top: 13%;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: baseline;
+  gap: 0.5em;
+  padding: 0.1em 0.8em;
+  border-radius: 999px;
+  border: 2px solid #fff3b0;
+  background: linear-gradient(180deg, #ff3d8b, #b3125c);
+  color: #ffffff;
+  font-size: clamp(0.6rem, 2.6vw, 0.9rem);
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+  box-shadow: 0 0 14px rgba(255, 86, 170, 0.8);
+  pointer-events: none;
+}
+.chance[data-gold='true'] {
+  background: linear-gradient(180deg, #ffd65c, #c98a0a);
+  color: #2a1700;
+}
+.chanceTimes {
+  font-size: 1.25em;
+}
+.chanceLeft {
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lamp[data-gold='true'] {
+    animation: mp-gold-lamp var(--mp-gold-flash, 0.5s) steps(2, jump-none) infinite;
+  }
+}
+@keyframes mp-gold-lamp {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.45;
+  }
+}
+/* The hold has eight lamps in a row beside the title, so on a phone they are smaller than the roulette's six. */
+.stock .lamp {
+  width: clamp(0.5rem, 2.2vw, 1.05rem);
+}
+/* Everything the screen plays happens on this stage, which keeps one size whatever is on it. It is a small stage
+   seen from the front and a little above: the slot stands at the back of it, the sugoroku board lies across the
+   front, and each game the slot leads to takes the stage in its turn. The light comes from the front and the left,
+   and what stands on the stage throws its shadow on the floor. Every size here is a share of the stage's own
+   (cqw and cqh), so a scene is the same at any width; nothing but transforms and opacity is ever animated.
+   The scenes are built of flat sheets stood in 3D. Three rules keep a browser drawing them whole: no sheet cuts
+   through another (they meet edge to edge, or one stands on the other); none is clipped by a box it sticks out of;
+   and nothing that other sheets stand on has a filter, an opacity or a clip of its own, which would flatten them. */
+.stage {
+  position: relative;
+  aspect-ratio: 16 / 9.2;
+  container-type: size;
+}
+/* The floor, from the front of the stage back to the wall. */
+.stage::before {
+  content: '';
+  position: absolute;
+  inset: 57cqh -6cqw -3cqh;
+  border-top: 1px solid rgba(255, 255, 255, 0.34);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0.05) 30%, rgba(0, 0, 0, 0.35) 100%);
+  transform-origin: 50% 100%;
+}
+/* With the view lifted over the board, the floor is all there is to see. */
+.screen[data-mode='sugoroku'] .stage::before {
+  transform: scaleY(3.6);
+}
+
+/* The slot: three drums in one housing at the back of the stage. One face of a drum is 1em high. */
+.reels {
+  position: absolute;
+  left: 50%;
+  top: 31.5cqh;
+  translate: -50% -50%;
+  display: flex;
+  gap: 0.22em;
+  padding: 0.16em 0.2em;
+  font-size: 28cqh;
+  border-radius: 5cqh;
+  background: linear-gradient(180deg, #5a45b8 0%, #2a1763 42%, #120828 100%);
+  box-shadow:
+    inset 0 0.5cqh 0 rgba(255, 255, 255, 0.35),
+    inset 0 -1.2cqh 1.6cqh rgba(0, 0, 0, 0.6),
+    0 0 0 0.5cqh #ffd65c,
+    0 0 0 0.9cqh #7a4f06,
+    1.2cqh 3.4cqh 3cqh rgba(0, 0, 0, 0.55);
+}
+/* A pointer at each end of the pay line. */
+.reels::before,
+.reels::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  width: 0.13em;
+  height: 0.2em;
+  margin-top: -0.1em;
+  background: #fff3a8;
+}
+.reels::before {
+  left: 0.03em;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+.reels::after {
+  right: 0.03em;
+  clip-path: polygon(100% 0, 0 50%, 100% 100%);
+}
+/* A game that takes the stage sends the slot off it, and once it is off, its drums are not drawn at all. */
+.reels[data-hidden='true'] {
+  opacity: 0;
+  transform: translateY(6cqh) scale(0.92);
+  visibility: hidden;
+}
+/* The window of a drum. The drum's axle lies behind it, so the symbol on the pay line is square on and those above
+   and below it turn away. The window does not clip the drum, since in Chromium a clip here cut into the faces that
+   are turned away. Seen from this close, a drum is never more than 0.07em taller than its window at either end,
+   whichever way it is turned, and the frame, which is drawn over it and is wider than that, covers what is left over. */
+.reel {
+  position: relative;
+  width: 1.3em;
+  height: 1.9em;
+  border-radius: 0.15em;
+  background: #05020f;
+  perspective: 2.5em;
+}
+/* The frame, and inside it the light on the drum: full on the pay line, falling away to the dark at the top and the
+   bottom of the window. */
+.reel::after {
+  content: '';
+  position: absolute;
+  z-index: 2;
+  inset: -0.075em;
+  border: 0.075em solid #ffd65c;
+  border-radius: 0.225em;
+  background: linear-gradient(
+      180deg,
+      rgba(5, 2, 15, 0.92) 0%,
+      rgba(5, 2, 15, 0.5) 14%,
+      rgba(5, 2, 15, 0) 30%,
+      rgba(255, 255, 255, 0.16) 40%,
+      rgba(255, 255, 255, 0) 50%,
+      rgba(5, 2, 15, 0) 70%,
+      rgba(5, 2, 15, 0.5) 86%,
+      rgba(5, 2, 15, 0.92) 100%
+    )
+    padding-box;
+  box-shadow:
+    0 0 0 0.03em #7a4f06,
+    inset 0 0 0 0.03em #7a4f06,
+    inset 0 0 0.14em rgba(0, 0, 0, 0.85);
+  pointer-events: none;
+}
+/* A window that is lit up: every window of a winning line, and the two that stopped alike in a reach. */
+.reel::before {
+  content: '';
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow:
+    inset 0 0 0 0.05em #fff3a8,
+    inset 0 0 0.3em 0.05em rgba(255, 226, 120, 0.95);
+  opacity: 0;
+  pointer-events: none;
+}
+.reels[data-line='small'] .reel::before,
+.reels[data-line='big'] .reel::before,
+.reels[data-line='seven'] .reel::before {
+  opacity: 0.85;
+  animation: mp-glow 0.7s ease-in-out infinite alternate;
+}
+@keyframes mp-glow {
+  from {
+    opacity: 0.15;
+  }
+  to {
+    opacity: 1;
+  }
+}
+/* The strip of symbols, wrapped round the drum. The cabinet turns it every frame. */
+.strip {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1em;
+  margin-top: -0.5em;
+  /* Nine faces 1em high meet edge to edge this far from the axle; the axle is that far behind the window. */
+  --mp-drum: 1.374em;
+  translate: 0 0 calc(var(--mp-drum) * -1);
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+/* One symbol on its face of the drum. */
+.digit {
+  position: absolute;
+  inset: 0;
+  display: block;
+  transform: rotateX(calc(var(--mp-face) * 40deg)) translateZ(var(--mp-drum));
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+/* The picture of a digit, with the digit on it. */
+.symbol {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.symbolDigit {
+  font-weight: 900;
+  font-style: italic;
+  font-variant-numeric: tabular-nums;
+  fill: #ffffff;
+  stroke: #2f1a00;
+  stroke-width: 7px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+.symbol[data-family='small'] .symbolDigit {
+  stroke: #0e1f47;
+}
+.symbol[data-family='seven'] .symbolDigit {
+  fill: #e0173f;
+  stroke: #4d000f;
+  stroke-width: 5px;
+}
+/* The same pictures in the Odds tab's table, under the name of the line they make. */
+.lineSymbols {
+  display: flex;
+  gap: 0.25rem;
+  margin-top: 0.3rem;
+}
+.lineSymbols .symbol {
+  width: 1.75rem;
+  height: auto;
+  border-radius: 0.3rem;
+}
+/* A reel running too fast to read is smeared. */
+.strip[data-fast='true'] .symbol {
+  filter: blur(0.05em);
+  opacity: 0.85;
+}
+/* For a player who asked for less motion the reels do not turn: one whose digit is still to come stands dimmed instead. */
+.strip[data-waiting='true'] .digit {
+  opacity: 0.22;
+}
+/* A reach is cut in across the reels as it is called: a band that sweeps over them and is gone again, so that
+   the centre reel can be watched. It takes 0.75 s of a reach's 1.3 s; a super reach's takes 1.1 s of its 2.9 s,
+   since its words are longer to read. While the screen hurries through a deep hold a reach is shorter, and so is
+   its band, by the same share (--mp-pace). Like the rest of a reach's dress, it is left out for a player who asked for less motion. */
+.cutIn {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cutIn {
+    position: absolute;
+    z-index: 2;
+    left: -8%;
+    right: -8%;
+    top: 31.5cqh;
+    height: 29cqh;
+    display: grid;
+    place-items: center;
+    translate: 0 -50%;
+    rotate: -4deg;
+    border-block: 0.7cqh solid #ffd65c;
+    background: linear-gradient(90deg, #7a0026 0%, #d61f4c 22%, #ff4f7d 50%, #d61f4c 78%, #7a0026 100%);
+    box-shadow: 0 0 3.4cqh rgba(255, 79, 125, 0.75);
+    pointer-events: none;
+    animation: mp-cut-in 0.75s ease-out both;
+    animation-duration: calc(0.75s * var(--mp-pace, 1));
+  }
+  .cutIn[data-kind='superReach'] {
+    height: 38cqh;
+    rotate: -5deg;
+    border-block-color: #ffffff;
+    background: linear-gradient(90deg, #b8860b 0%, #ffd65c 22%, #fff7c2 50%, #ffd65c 78%, #b8860b 100%);
+    box-shadow: 0 0 4.6cqh rgba(255, 226, 120, 0.9);
+    animation-duration: calc(1.1s * var(--mp-pace, 1));
+  }
+}
+.cutInText {
+  font-size: min(18cqh, 9.4cqw);
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: 0.08em;
+  line-height: 1;
+  white-space: nowrap;
+  color: #fffbe0;
+  -webkit-text-stroke: 1px #5a0020;
+  text-shadow:
+    0 0.06em 0 #5a0020,
+    0 0 0.4em rgba(255, 240, 160, 0.9);
+}
+.cutIn[data-kind='superReach'] .cutInText {
+  font-size: min(20cqh, 8.4cqw);
+  color: #8a0029;
+  -webkit-text-stroke: 1px #fffbe0;
+  text-shadow:
+    0 0.05em 0 #fffbe0,
+    0 0 0.4em #ffffff;
+}
+/* The band comes in from the left, holds while it is read, and leaves to the right. */
+@keyframes mp-cut-in {
+  from {
+    transform: translateX(-112%);
+  }
+  20% {
+    transform: translateX(0);
+    opacity: 1;
+  }
+  72% {
+    transform: translateX(0);
+    opacity: 1;
+  }
+  to {
+    transform: translateX(112%);
+    opacity: 0;
+  }
+}
+
+/* The sugoroku board lies on the stage as a slab seen in perspective: far tiles are smaller, which is what lets
+   twelve of them be read in so little room. While the slot is on, it is seen low, across the front of the stage;
+   for a roll the view is lifted over it (--mp-tilt), and everything that stands on it turns to keep facing the player.
+   The eye stands well back: nearer, and on a phone the far tiles came out narrower than a number can be read in. */
+.boardScene {
+  position: absolute;
+  inset: 0;
+  perspective: 480cqh;
+  perspective-origin: 50% 6%;
+  pointer-events: none;
+}
+/* The bonus games play on a bare stage. */
+.screen[data-mode='chest'] .boardScene,
+.screen[data-mode='roulette'] .boardScene,
+.screen[data-mode='bowl'] .boardScene {
+  opacity: 0;
+}
+.boardPlane {
+  --mp-tilt: 79deg;
+  --mp-stand: 1;
+  --mp-board-width: 95cqw;
+  --mp-board-depth: 100cqh;
+  position: absolute;
+  left: 2.5cqw;
+  bottom: 4cqh;
+  width: var(--mp-board-width);
+  height: var(--mp-board-depth);
+  border: 0.7cqh solid #37c592;
+  border-radius: 10cqh;
+  background: radial-gradient(90% 90% at 50% 50%, #0d6146 0%, #0a4a36 60%, #083a2a 100%);
+  box-shadow:
+    0 1.8cqh 0 #04261b,
+    0 2.6cqh 1.6cqh rgba(0, 0, 0, 0.5);
+  box-sizing: border-box;
+  transform-origin: 50% 100%;
+  transform: rotateX(var(--mp-tilt));
+  transform-style: preserve-3d;
+}
+.screen[data-mode='sugoroku'] .boardPlane {
+  --mp-tilt: 37deg;
+  --mp-stand: 1.3;
+}
+/* The line the piece walks, from square to square round the loop. */
+.track {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.track polygon {
+  fill: none;
+  stroke: rgba(255, 226, 120, 0.55);
+  stroke-width: 0.9cqh;
+  stroke-dasharray: 1.6cqh 1.6cqh;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.board {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  transform-style: preserve-3d;
+}
+/* One square of the loop: a tile lying on the slab, and standing on it the medals it pays and their number. */
+.square {
+  position: absolute;
+  left: calc(var(--mp-column) * 100% / var(--mp-columns));
+  top: calc(var(--mp-row) * 100% / var(--mp-rows));
+  width: calc(100% / var(--mp-columns));
+  height: calc(100% / var(--mp-rows));
+  transform-style: preserve-3d;
+}
+.square::before {
+  content: '';
+  position: absolute;
+  inset: 9% 6%;
+  border: 0.5cqh solid #a4f5c0;
+  border-radius: 3cqh;
+  background: linear-gradient(180deg, #2fb886 0%, #17805a 100%);
+  box-shadow: 0 1.4cqh 0 #05291d;
+}
+.square[data-fever='true']::before {
+  border-color: #ffe98a;
+  background: linear-gradient(135deg, #ff4f7d 0%, #f59e0b 50%, #22c55e 100%);
+}
+/* The fever square shines. */
+.square[data-fever='true']::after {
+  content: '';
+  position: absolute;
+  inset: -22% -18%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 240, 160, 0.75) 0%, rgba(255, 214, 92, 0.3) 55%, rgba(255, 214, 92, 0) 100%);
+}
+.square[data-here='true']::before {
+  border-color: #fffbe0;
+  background: linear-gradient(180deg, #fff3a8 0%, #ffd65c 100%);
+  box-shadow:
+    0 1.4cqh 0 #7a4f06,
+    0 0 4cqh rgba(255, 226, 120, 0.9);
+}
+/* What stands on a square, turned up to face the player whatever the view. */
+.squareUp {
+  position: absolute;
+  left: 50%;
+  top: 66%;
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5cqh;
+  transform-origin: 50% 100%;
+  transform: translate(-50%, -100%) rotateX(calc(var(--mp-tilt) * -1)) scale(var(--mp-stand));
+}
+.heap {
+  display: block;
+  flex: none;
+  width: 7cqh;
+  height: auto;
+}
+.squarePays {
+  position: relative;
+  font-size: 8.6cqh;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  color: #ffffff;
+  text-shadow:
+    0 0.08em 0 #03170f,
+    0.06em 0 0 #03170f,
+    -0.06em 0 0 #03170f,
+    0 -0.06em 0 #03170f;
+}
+.squareTag {
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  translate: -50% 0;
+  padding: 0 0.3em;
+  border-radius: 0.3em;
+  background: #d1123f;
+  color: #ffffff;
+  font-size: 0.5em;
+  letter-spacing: 0.04em;
+  line-height: 1.3;
+  text-shadow: none;
+  white-space: nowrap;
+}
+/* The piece stands on its square and hops to the next. */
+.piece {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  transform: translate3d(
+    calc((var(--mp-column) + 0.26) * var(--mp-board-width) / var(--mp-columns)),
+    calc((var(--mp-row) + 0.8) * var(--mp-board-depth) / var(--mp-rows)),
+    0
+  );
+  transform-style: preserve-3d;
+}
+.pieceUp {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  transform-origin: 50% 100%;
+  transform: translateX(-50%) rotateX(calc(var(--mp-tilt) * -1)) scale(var(--mp-stand));
+}
+.pieceHop {
+  display: block;
+}
+.pawn {
+  display: block;
+  width: 8cqh;
+  height: auto;
+}
+/* Two names for one hop, taken in turn, so that each move of the piece starts it again. */
+@keyframes mp-hop-odd {
+  50% {
+    transform: translateY(-10cqh);
+  }
+}
+@keyframes mp-hop-even {
+  50% {
+    transform: translateY(-10cqh);
+  }
+}
+/* The die is thrown into the middle of the loop: a cube --mp-die on a side. Its faces are stood round it here as
+   ScreenPanel's DIE_OUT says, and --mp-die-turn lays it down with the face that was rolled on top. */
+.dieSpot {
+  --mp-die: 19cqh;
+  position: absolute;
+  left: calc(2.25 * 100% / var(--mp-columns));
+  top: 54%;
+  width: 0;
+  height: 0;
+  transform-style: preserve-3d;
+}
+.dieShadow {
+  position: absolute;
+  left: calc(var(--mp-die) * -0.7);
+  top: calc(var(--mp-die) * -0.6);
+  width: calc(var(--mp-die) * 1.7);
+  height: calc(var(--mp-die) * 1.5);
+  border-radius: 40%;
+  background: radial-gradient(closest-side, rgba(0, 0, 0, 0.6) 40%, rgba(0, 0, 0, 0) 100%);
+}
+.die {
+  position: absolute;
+  left: calc(var(--mp-die) / -2);
+  top: calc(var(--mp-die) / -2);
+  width: var(--mp-die);
+  height: var(--mp-die);
+  transform: translateZ(calc(var(--mp-die) / 2)) var(--mp-die-turn);
+  transform-style: preserve-3d;
+}
+.dieFace {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+.dieFace[data-pips='1'] {
+  transform: translateZ(calc(var(--mp-die) / 2));
+}
+.dieFace[data-pips='6'] {
+  transform: rotateY(180deg) translateZ(calc(var(--mp-die) / 2));
+}
+.dieFace[data-pips='3'] {
+  transform: rotateY(90deg) translateZ(calc(var(--mp-die) / 2));
+}
+.dieFace[data-pips='4'] {
+  transform: rotateY(-90deg) translateZ(calc(var(--mp-die) / 2));
+}
+.dieFace[data-pips='2'] {
+  transform: rotateX(90deg) translateZ(calc(var(--mp-die) / 2));
+}
+.dieFace[data-pips='5'] {
+  transform: rotateX(-90deg) translateZ(calc(var(--mp-die) / 2));
+}
+.dieBody {
+  fill: #ded5bd;
+  stroke: #8a6208;
+  stroke-width: 5px;
+}
+.dieFace[data-shade='top'] .dieBody {
+  fill: #fffdf5;
+}
+.dieFace[data-shade='front'] .dieBody {
+  fill: #ece4cf;
+}
+.dieFace[data-shade='side'] .dieBody {
+  fill: #cfc4a6;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .die[data-rolling='true'] {
+    animation: mp-tumble 0.44s linear infinite;
+  }
+  .die[data-rolling='false'] {
+    animation: mp-die-land calc(0.3s * var(--mp-pace, 1)) cubic-bezier(0.3, 1.5, 0.5, 1);
+  }
+}
+/* In the air, turning over and over. */
+@keyframes mp-tumble {
+  from {
+    transform: translateZ(calc(var(--mp-die) * 1.5)) rotate3d(1, 0.7, 0.3, 0deg);
+  }
+  to {
+    transform: translateZ(calc(var(--mp-die) * 1.5)) rotate3d(1, 0.7, 0.3, 360deg);
+  }
+}
+/* Down onto the board, the last half turn bringing up the face that was rolled. */
+@keyframes mp-die-land {
+  from {
+    transform: translateZ(calc(var(--mp-die) * 1.5)) var(--mp-die-turn) rotateX(-170deg) rotateY(-80deg);
+  }
+  to {
+    transform: translateZ(calc(var(--mp-die) / 2)) var(--mp-die-turn) rotateX(0deg) rotateY(0deg);
+  }
+}
+/* What the roll is doing, in words, beside the die. */
+.rollHint {
+  position: absolute;
+  left: 50%;
+  top: 49cqh;
+  translate: -50% -50%;
+  font-size: clamp(0.72rem, 8cqh, 1.25rem);
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  color: #fff3a8;
+  text-shadow:
+    0 2px 0 rgba(0, 0, 0, 0.7),
+    0 0 8px rgba(0, 0, 0, 0.8);
+  pointer-events: none;
+}
+.rollHint[data-beside='true'] {
+  translate: 2cqw -50%;
+}
+
+/* A game the slot leads to, on the stage. It comes on from the floor. */
+.bonus {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2cqh;
+}
+.bonus[data-row='true'] {
+  flex-direction: row;
+  gap: 1cqw;
+}
+@keyframes mp-come-on {
+  from {
+    opacity: 0;
+    transform: translateY(8cqh) scale(0.94);
+  }
+}
+.bonusHint {
+  font-size: clamp(0.72rem, 7.6cqh, 1.15rem);
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: #fff3a8;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.55);
+}
+
+/* The treasure chests: three boxes side by side, each seen from where the player stands, so the outer two show
+   the side that faces the middle. A chest is 4em wide, 2.1em high and 2.4em deep, under a lid 1em high. */
+.chests {
+  display: flex;
+  justify-content: center;
+  gap: 2cqw;
+}
+.chest {
+  appearance: none;
+  position: relative;
+  width: 5.1em;
+  height: 6em;
+  padding: 0;
+  border: 0;
+  border-radius: 0.6em;
+  background: transparent;
+  color: inherit;
+  font-size: 6.1cqw;
+  cursor: pointer;
+  --mp-eye: 50%;
+  --mp-step: 0em;
+}
+/* A chest to one side is seen from the middle, and steps forward towards the player and not out to the side. */
+.chest:first-child {
+  --mp-eye: 160%;
+  --mp-step: 0.5em;
+}
+.chest:last-child {
+  --mp-eye: -60%;
+  --mp-step: -0.5em;
+}
+.chest:disabled {
+  cursor: default;
+}
+/* Once one is picked the other two fall back into the shade. */
+.chest:disabled[data-chosen='false'] {
+  filter: brightness(0.55) saturate(0.7);
+}
+.chestScene {
+  position: absolute;
+  inset: 0;
+  display: block;
+  perspective: 20em;
+  perspective-origin: var(--mp-eye) 12%;
+}
+.chestShadow {
+  position: absolute;
+  left: 8%;
+  right: 4%;
+  bottom: 0.25em;
+  height: 1.5em;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(0, 0, 0, 0.62) 45%, rgba(0, 0, 0, 0) 100%);
+}
+.chestBox {
+  position: absolute;
+  left: 50%;
+  bottom: 1.25em;
+  width: 4em;
+  height: 2.1em;
+  margin-left: -2em;
+  transform: rotateX(-20deg);
+  transform-style: preserve-3d;
+}
+/* The one that was picked steps forward, and stays there. */
+.chest[data-chosen='true'] .chestBox {
+  transform: translate3d(var(--mp-step), 0.1em, 1.7em) rotateX(-20deg);
+}
+/* The screen stands behind the field's canvas, where a pointer cannot reach it. The cabinet marks the chest the
+   pointer is over instead, and it shows itself the same way. */
+.chest:not(:disabled):hover .chestBox,
+.chest:not(:disabled)[data-hover='true'] .chestBox,
+.chest:not(:disabled):focus-visible .chestBox {
+  transform: translate3d(0, -0.3em, 0.6em) rotateX(-20deg);
+}
+.chestWall,
+.chestPlank,
+.chestEnd {
+  --mp-wood: #a85d18;
+  --mp-grain: #7d4310;
+  --mp-brass: #f6c544;
+  position: absolute;
+  display: block;
+  box-sizing: border-box;
+  border: 0.09em solid #3a1d04;
+  /* Planks, with a band of brass round each end. */
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, 0) 9%, var(--mp-brass) 9% 17%, rgba(0, 0, 0, 0) 17% 83%, var(--mp-brass) 83% 91%, rgba(0, 0, 0, 0) 91%),
+    repeating-linear-gradient(180deg, var(--mp-wood) 0 0.56em, var(--mp-grain) 0.56em 0.64em);
+}
+/* The light is in front: the sides and the back of a chest are in shade, and the top of its lid catches the most. */
+.chestWall[data-wall='left'],
+.chestWall[data-wall='right'],
+.chestPlank[data-plank='back'] {
+  --mp-wood: #7c4512;
+  --mp-grain: #5c320c;
+  --mp-brass: #b69232;
+}
+.chestPlank[data-plank='top'] {
+  --mp-wood: #cd711d;
+  --mp-grain: #985214;
+  --mp-brass: #fff053;
+}
+.chestWall[data-wall='front'] {
+  inset: 0;
+  transform: translateZ(1.2em);
+  border-top-color: #f6c544;
+}
+/* The lock, and on it the question the chest asks. */
+.chestWall[data-wall='front']::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -0.2em;
+  width: 1.3em;
+  height: 1.45em;
+  margin-left: -0.65em;
+  border: 0.09em solid #3a1d04;
+  border-radius: 0.2em;
+  background: linear-gradient(180deg, #fff3a8 0%, #f6c544 60%, #c9900a 100%);
+}
+.chestWall[data-wall='back'] {
+  inset: 0;
+  transform: translateZ(-1.2em);
+  background: linear-gradient(180deg, #5a2f0a 0%, #2a1503 100%);
+}
+.chestWall[data-wall='left'] {
+  top: 0;
+  bottom: 0;
+  left: -1.2em;
+  width: 2.4em;
+  transform: rotateY(-90deg);
+}
+.chestWall[data-wall='right'] {
+  top: 0;
+  bottom: 0;
+  right: -1.2em;
+  width: 2.4em;
+  transform: rotateY(90deg);
+}
+/* The gold inside, lying just under the rim. */
+.chestGold {
+  position: absolute;
+  left: 0.1em;
+  right: 0.1em;
+  top: -0.9em;
+  height: 2.4em;
+  display: block;
+  background:
+    radial-gradient(circle at 30% 40%, #fffbe0 0 6%, rgba(0, 0, 0, 0) 7%),
+    radial-gradient(circle at 68% 62%, #fffbe0 0 5%, rgba(0, 0, 0, 0) 6%),
+    radial-gradient(circle, #ffe98a 0 40%, #f6c544 41% 60%, #b47c06 61%) 0 0 / 0.8em 0.8em;
+  transform: rotateX(90deg);
+}
+/* The lid swings back on a hinge along the top of the back wall. */
+.chestLid {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 0;
+  display: block;
+  transform-origin: 50% 0 -1.2em;
+  transform: rotateX(0deg);
+  transform-style: preserve-3d;
+}
+.chest:not(:disabled):hover .chestLid,
+.chest:not(:disabled)[data-hover='true'] .chestLid,
+.chest:not(:disabled):focus-visible .chestLid {
+  transform: rotateX(14deg);
+}
+.chest[data-state='open'] .chestLid {
+  transform: rotateX(100deg);
+}
+/* The lining of the lid, which is what an open chest shows of it. */
+.chestLining {
+  position: absolute;
+  left: 0.02em;
+  right: 0.02em;
+  top: -1.2em;
+  height: 2.4em;
+  display: block;
+  border: 0.14em solid #c9900a;
+  border-radius: 0.1em;
+  box-sizing: border-box;
+  background: radial-gradient(120% 90% at 50% 40%, #b0123a 0%, #6b0a24 100%);
+  transform: rotateX(90deg);
+  opacity: 0;
+}
+.chest[data-state='open'] .chestLining {
+  opacity: 1;
+}
+.chestPlank {
+  left: 0;
+  right: 0;
+}
+.chestPlank[data-plank='front'] {
+  bottom: 0;
+  height: 1.17em;
+  transform-origin: 50% 100%;
+  transform: translateZ(1.2em) rotateX(31deg);
+}
+.chestPlank[data-plank='back'] {
+  bottom: 0;
+  height: 1.17em;
+  transform-origin: 50% 100%;
+  transform: translateZ(-1.2em) rotateX(-31deg);
+}
+.chestPlank[data-plank='top'] {
+  top: -1.6em;
+  height: 1.2em;
+  transform: rotateX(90deg);
+}
+.chestEnd {
+  top: -1em;
+  width: 2.4em;
+  height: 1em;
+  border: 0;
+  background: #7d4310;
+  clip-path: polygon(25% 0, 75% 0, 100% 100%, 0 100%);
+}
+.chestEnd[data-end='left'] {
+  left: -1.2em;
+  transform: rotateY(-90deg);
+}
+.chestEnd[data-end='right'] {
+  right: -1.2em;
+  transform: rotateY(90deg);
+}
+/* What the chest holds: a question mark on its lock until it opens, then the prize, standing over the gold. */
+.chestPrize {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: block;
+  font-size: 1.2em;
+  font-weight: 900;
+  line-height: 1;
+  color: #4a2504;
+  transform: translate(-50%, -66%) translateZ(1.24em);
+}
+.chest[data-state='open'] .chestPrize {
+  font-size: 2em;
+  color: #fff3a8;
+  -webkit-text-stroke: 0.04em #4a2504;
+  text-shadow: 0 0.08em 0 #4a2504;
+  transform: translate(-50%, -50%) translate3d(0, -2.1em, 0) rotateX(20deg) scale(1);
+}
+.chest[data-state='open'][data-chosen='true'] .chestPrize {
+  color: #ffffff;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bonus {
+    animation: mp-come-on 0.35s ease-out backwards;
+  }
+  .boardScene {
+    transition: opacity 0.25s ease-out;
+  }
+  /* The view over the board, and everything standing on it, turn together. */
+  .stage::before,
+  .boardPlane,
+  .squareUp,
+  .pieceUp {
+    transition: transform 0.55s cubic-bezier(0.3, 0.8, 0.3, 1);
+  }
+  /* A hop and the step under it take less time while the screen hurries through a deep hold (--mp-pace). */
+  .piece {
+    transition: transform calc(0.2s * var(--mp-pace, 1)) ease-in-out;
+  }
+  .square[data-fever='true']::after {
+    animation: mp-glow 1.1s ease-in-out infinite alternate;
+  }
+  .pieceHop[data-hop='odd'] {
+    animation: mp-hop-odd calc(0.24s * var(--mp-pace, 1)) ease-out;
+  }
+  .pieceHop[data-hop='even'] {
+    animation: mp-hop-even calc(0.24s * var(--mp-pace, 1)) ease-out;
+  }
+  .chestBox {
+    transition: transform 0.25s ease-out;
+  }
+  /* While they wait to be picked the chests hop in turn. */
+  .chest:not(:disabled) .chestScene {
+    animation: mp-chest-hop 2.4s ease-in-out infinite;
+  }
+  .chest:not(:disabled):nth-child(2) .chestScene {
+    animation-delay: 0.3s;
+  }
+  .chest:not(:disabled):nth-child(3) .chestScene {
+    animation-delay: 0.6s;
+  }
+  .chestLid {
+    transition: transform 0.4s cubic-bezier(0.3, 1.5, 0.5, 1);
+  }
+  /* A chest that has been picked rattles its lid until it opens. */
+  .chest[data-state='picked'] .chestLid {
+    animation: mp-rattle 0.16s ease-in-out infinite alternate;
+  }
+  .chest[data-state='open'] .chestPrize {
+    animation: mp-prize-rise 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) backwards;
+  }
+}
+@keyframes mp-chest-hop {
+  0%,
+  22%,
+  100% {
+    transform: none;
+  }
+  8% {
+    transform: translateY(-0.45em);
+  }
+  15% {
+    transform: none;
+  }
+  18% {
+    transform: translateY(-0.12em);
+  }
+}
+@keyframes mp-rattle {
+  from {
+    transform: rotateX(0deg);
+  }
+  to {
+    transform: rotateX(11deg);
+  }
+}
+@keyframes mp-prize-rise {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) translate3d(0, -1.1em, 0) rotateX(20deg) scale(0.3);
+  }
+}
+
+/* The roulette is a machine seen through a window: a rotor turning inside a bowl, under a dome, 1em from its
+   middle to its rim. The window is what cuts it off at the edges of the stage, and the scene inside it is what is
+   looked into; the wheel is flat sheets lying in the plane of the bowl, with the ball the only thing above them. */
+.wheelWindow {
+  position: relative;
+  flex: none;
+  width: 63cqw;
+  height: 100cqh;
+  overflow: hidden;
+}
+.wheelScene {
+  position: absolute;
+  inset: 0;
+  perspective: 300cqh;
+  perspective-origin: 50% 0%;
+}
+.wheelTilt {
+  position: absolute;
+  left: 50%;
+  top: 53%;
+  width: 2em;
+  height: 2em;
+  margin: -1em 0 0 -1em;
+  font-size: 56cqh;
+  transform: rotateX(var(--mp-dish-tilt));
+  transform-style: preserve-3d;
+}
+.dishShadow {
+  position: absolute;
+  inset: -3%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(0, 0, 0, 0.7) 80%, rgba(0, 0, 0, 0) 100%);
+  transform: translate3d(0.03em, 0.03em, -0.1em);
+}
+/* The side of the dish: the ring of its edge again, lower and lower. */
+.dishSide,
+.dishSide::before,
+.dishSide::after {
+  --mp-side: #b8860b;
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(0, 0, 0, 0) 86.5%, var(--mp-side) 87%);
+  transform: translateZ(-0.035em);
+  transform-style: preserve-3d;
+}
+.dishSide::before,
+.dishSide::after {
+  --mp-side: #8a6208;
+  content: '';
+}
+.dishSide::after {
+  --mp-side: #5c4005;
+  transform: translateZ(-0.07em);
+}
+.wheelBowl,
+.bowl {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* The track is metal: a broad light lies across it on the side the lamp is, and a narrower one opposite. It is a
+   flat ring of its own over the bowl, so the light stays put while the rotor turns. */
+.trackSheen {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 285deg,
+    rgba(255, 255, 255, 0) 0deg,
+    rgba(255, 255, 255, 0.42) 34deg,
+    rgba(255, 255, 255, 0) 78deg,
+    rgba(255, 255, 255, 0) 172deg,
+    rgba(255, 255, 255, 0.2) 204deg,
+    rgba(255, 255, 255, 0) 238deg,
+    rgba(255, 255, 255, 0) 360deg
+  );
+  -webkit-mask: radial-gradient(closest-side, rgba(0, 0, 0, 0) 79%, #000 80.5%, #000 90.5%, rgba(0, 0, 0, 0) 92%);
+  mask: radial-gradient(closest-side, rgba(0, 0, 0, 0) 79%, #000 80.5%, #000 90.5%, rgba(0, 0, 0, 0) 92%);
+}
+/* The rotor turns as the cabinet tells it to (--mp-rotor); nothing else of the wheel does. */
+.rotor {
+  position: absolute;
+  inset: 0;
+  transform: rotate(var(--mp-rotor, 0deg));
+}
+/* A pocket's number, on the plate outside it. It is turned back by as much as the rotor has turned, so it always
+   reads the right way up, and drawn taller than it is, since the wheel is seen at a slant. */
+.plateNumber {
+  position: absolute;
+  font-size: 0.165em;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  text-shadow:
+    0 0.07em 0 rgba(0, 0, 0, 0.75),
+    0.05em 0 0 rgba(0, 0, 0, 0.75),
+    -0.05em 0 0 rgba(0, 0, 0, 0.75),
+    0 -0.05em 0 rgba(0, 0, 0, 0.75);
+  transform: translate(-50%, -50%) rotate(calc(var(--mp-rotor, 0deg) * -1)) scaleY(1.4);
+}
+.plateNumber[data-holds='50'] {
+  text-shadow: none;
+}
+.plateNumber[data-on='true'] {
+  text-shadow: none;
+  font-size: 0.21em;
+}
+/* The lamps round the rim are lit, every other one a little dimmer. */
+.trackLamp[data-odd='true'] {
+  opacity: 0.55;
+}
+/* The boss in the middle of a dish, stepped up to a dome. */
+.dishHub,
+.dishHub::before,
+.dishHub::after {
+  position: absolute;
+  border-radius: 50%;
+  transform-style: preserve-3d;
+}
+.dishHub {
+  left: 50%;
+  top: 50%;
+  width: 0.36em;
+  height: 0.36em;
+  margin: -0.18em 0 0 -0.18em;
+  background: radial-gradient(circle at 38% 32%, #fff3b0 0%, #ffd65c 45%, #a86b00 100%);
+  transform: translateZ(0.03em);
+}
+.dishHub::before,
+.dishHub::after {
+  content: '';
+  inset: 14%;
+  background: radial-gradient(circle at 38% 32%, #fff3b0 0%, #f6c544 50%, #a86b00 100%);
+  transform: translateZ(0.03em);
+}
+.dishHub::after {
+  inset: 30%;
+  background: radial-gradient(circle at 38% 32%, #ffd0da 0%, #e0173f 55%, #7a0026 100%);
+  transform: translateZ(0.06em);
+}
+/* The wheel's is a chrome turret, taller than a bowl's boss. */
+.dishHub[data-dish='wheel'] {
+  width: 0.3em;
+  height: 0.3em;
+  margin: -0.15em 0 0 -0.15em;
+  background: radial-gradient(circle at 36% 30%, #ffffff 0%, #c9d1dd 42%, #5d6778 100%);
+  transform: translateZ(0.04em);
+}
+.dishHub[data-dish='wheel']::before {
+  background: radial-gradient(circle at 36% 30%, #ffffff 0%, #dfe5ee 46%, #6f7a8c 100%);
+  transform: translateZ(0.05em);
+}
+.dishHub[data-dish='wheel']::after {
+  background: radial-gradient(circle at 36% 30%, #ffffff 0%, #fff3b0 40%, #c98a0a 100%);
+  transform: translateZ(0.1em);
+}
+/* The dome is clear, so all that shows of it is the light it catches: a bright bow high on the side the light comes
+   from, a fainter one low on the other, and its edge where it meets the rim. It is drawn over the scene and is no
+   part of it. */
+.dome {
+  position: absolute;
+  left: 50%;
+  top: 53%;
+  width: 1.96em;
+  height: 1.66em;
+  margin: -1.04em 0 0 -0.98em;
+  font-size: 56cqh;
+  border-radius: 50%;
+  pointer-events: none;
+  background:
+    radial-gradient(30% 9% at 31% 13%, rgba(255, 255, 255, 0.75) 0%, rgba(255, 255, 255, 0.2) 60%, rgba(255, 255, 255, 0) 100%),
+    radial-gradient(46% 30% at 30% 18%, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0) 100%),
+    radial-gradient(26% 10% at 74% 86%, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0) 100%),
+    radial-gradient(closest-side, rgba(255, 255, 255, 0) 93%, rgba(255, 255, 255, 0.28) 97%, rgba(255, 255, 255, 0) 100%);
+}
+/* Over the bowls it is the size of a bowl, and stands over the one the ball is in. */
+.dome[data-over='bowls'] {
+  top: 52%;
+  font-size: 47cqh;
+}
+/* The jackpot challenge is three bowls one under another, each a dish like the wheel's, seen from the same place.
+   The view follows the ball: the stack is lifted (--mp-stage) so that the bowl the ball is in is the one in the
+   middle of the stage, with the near edge of the bowl above showing at the top and the far edge of the bowl below
+   at the bottom. The cabinet moves the ball every frame, and it is seen to fall from one bowl into the next.
+   The window is what cuts the stack off at the edges of the stage: it is the box round the scene, not the scene
+   itself, since a box that both clips and is looked into in 3D cuts into what stands in it. */
+.bowlWindow {
+  position: relative;
+  flex: none;
+  width: 63cqw;
+  height: 100cqh;
+  overflow: hidden;
+}
+.bowlScene {
+  position: absolute;
+  inset: 0;
+  perspective: 300cqh;
+  perspective-origin: 50% 0%;
+}
+.bowlTilt {
+  --mp-dish-tilt: 52deg;
+  position: absolute;
+  left: 50%;
+  top: 52%;
+  width: 2em;
+  height: 2em;
+  margin: -1em 0 0 -1em;
+  font-size: 47cqh;
+  transform: rotateX(var(--mp-dish-tilt));
+  transform-style: preserve-3d;
+}
+.bowlLift {
+  position: absolute;
+  inset: 0;
+  transform: translateZ(calc(var(--mp-stage) * var(--mp-drop)));
+  transform-style: preserve-3d;
+}
+/* One bowl: --mp-drop below the one above it. */
+.dish {
+  position: absolute;
+  inset: 0;
+  transform: translateZ(calc(var(--mp-bowl) * var(--mp-drop) * -1));
+  transform-style: preserve-3d;
+}
+/* A bowl the ball is not in stands in the shade. */
+.dishShade {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: #05020f;
+  opacity: 0.5;
+  transform: translateZ(0.012em);
+}
+.dish[data-on='true'] .dishShade {
+  opacity: 0;
+}
+/* A bowl has a smaller boss than the wheel, in the middle of its floor. */
+.dishHub[data-dish='bowl'] {
+  width: 0.24em;
+  height: 0.24em;
+  margin: -0.12em 0 0 -0.12em;
+}
+/* What a hole does, painted on the floor beside it: an arrow on one that leads down to the next bowl, and on the
+   others what they pay. */
+.holeLabel {
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  stroke: #05020f;
+  stroke-width: 0.07px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+/* The ball. It is placed from the middle of the top bowl's floor, and its shadow is kept on the floor of the bowl
+   it is over while it falls. */
+.ballSpot {
+  position: absolute;
+  width: 0;
+  height: 0;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+.ballShadow {
+  position: absolute;
+  left: calc(var(--mp-ball) * -1.1);
+  top: calc(var(--mp-ball) * -0.9);
+  width: calc(var(--mp-ball) * 2.9);
+  height: calc(var(--mp-ball) * 2.2);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(0, 0, 0, 0.7) 30%, rgba(0, 0, 0, 0) 100%);
+}
+.ball {
+  position: absolute;
+  left: calc(var(--mp-ball) * -1);
+  top: calc(var(--mp-ball) * -1);
+  width: calc(var(--mp-ball) * 2);
+  height: calc(var(--mp-ball) * 2);
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 28%, #ffffff 0%, #f4f4fb 22%, #b4b4c8 62%, #5a5a78 100%);
+  transform: translateZ(var(--mp-ball)) rotateX(calc(var(--mp-dish-tilt) * -1));
+}
+/* The way down, beside the bowls: a rung for each, with what it holds, and the one the ball is in lit. */
+.ladder {
+  display: grid;
+  gap: 1.4cqh;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rung {
+  display: flex;
+  align-items: center;
+  gap: 1.4cqw;
+  padding: 0.6cqh 1.6cqw 0.6cqh 0.8cqw;
+  border-radius: 99cqh;
+  border: max(1px, 0.3cqw) solid rgba(255, 255, 255, 0.28);
+  background: rgba(10, 5, 32, 0.55);
+  color: #cdbfe6;
+  font-size: 6.6cqh;
+  font-weight: 900;
+  line-height: 1;
+  white-space: nowrap;
+}
+.rungNumber {
+  display: grid;
+  place-items: center;
+  width: 1.5em;
+  height: 1.5em;
+  border-radius: 50%;
+  background: #3b2a6b;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+}
+/* What the bowl holds: a number of medals, or the jackpot. */
+.rungPrize {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+.rung[data-done='true'] {
+  border-color: #7df0ff;
+  color: #7df0ff;
+}
+.rung[data-done='true'] .rungNumber {
+  background: #0e7490;
+}
+.rung[data-on='true'] {
+  border-color: #fff3b0;
+  background: linear-gradient(180deg, #fff3a8 0%, #ffd65c 100%);
+  color: #3a1d00;
+}
+.rung[data-on='true'] .rungNumber {
+  background: #7a3b00;
+}
+/* The wheel's ladder has a rung for each of its four boards, so its rungs are smaller and the tower beside it shorter. */
+.ladder[data-rungs='4'] {
+  gap: 1cqh;
+}
+.ladder[data-rungs='4'] .rung {
+  font-size: 5.6cqh;
+}
+.ladder[data-rungs='4'] ~ .chainTower {
+  height: 17cqh;
+}
+/* What the bowls paid, counted up over the stage. A prize from one of the upper bowls is counted over its bowl;
+   the jackpot has the whole stage, which goes dark behind it, and medals rain down it. */
+.payShow {
+  position: absolute;
+  z-index: 3;
+  left: 0;
+  top: 0;
+  width: 63cqw;
+  height: 46cqh;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  pointer-events: none;
+}
+.payShow[data-kind='jackpot'] {
+  width: 100cqw;
+  height: 100cqh;
+  overflow: hidden;
+  background: radial-gradient(80% 100% at 50% 50%, rgba(10, 5, 32, 0.93) 0%, rgba(10, 5, 32, 0.84) 60%, rgba(10, 5, 32, 0.55) 100%);
+}
+.payCount {
+  position: relative;
+  font-size: 22cqh;
+  font-weight: 900;
+  font-style: italic;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  color: #fff3a8;
+  -webkit-text-stroke: max(0.5px, 0.5cqh) #7a3b00;
+  text-shadow: 0 0.06em 0 #3a1d00;
+}
+.payShow[data-kind='jackpot'] .payCount {
+  font-size: 52cqh;
+  color: #ffffff;
+}
+/* A jackpot of four digits, or of five, is written smaller, so that it is still inside the stage. */
+.payShow[data-kind='jackpot'][data-digits='4'] .payCount {
+  font-size: 44cqh;
+}
+.payShow[data-kind='jackpot'][data-digits='5'] .payCount {
+  font-size: 36cqh;
+}
+/* Chance time's strip lies across the top of the stage for as long as a gold spin is held, and a ball can be in the
+   bowls all that while. What stands beside the bowls and over them keeps clear of it: the ladder starts lower, with
+   the picture of the tower left out to make the room, and a prize from an upper bowl is counted lower over its
+   bowl, and a little smaller. The jackpot's count is in the middle of the stage, under the strip as it is. */
+.chance ~ .stage .ladder ~ .chainTower {
+  display: none;
+}
+.chance ~ .stage .ladder {
+  margin-top: 4cqh;
+}
+.chance ~ .stage .payShow[data-kind='prize'] {
+  top: 8cqh;
+}
+.chance ~ .stage .payShow[data-kind='prize'] .payCount {
+  font-size: 18cqh;
+}
+/* A medal of the rain. It is drawn only for a player who has not asked for less motion. */
+.payCoin {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* The view goes down the stack with the ball, in the time the ball takes to fall. */
+  .bowlLift {
+    transition: transform 0.75s cubic-bezier(0.45, 0, 0.3, 1);
+  }
+  .dishShade {
+    transition: opacity 0.5s ease-out;
+  }
+  /* A bowl the ball has just dropped out of is glass while the ball falls: its floor fades until the ball can be
+     seen through it on its way down, and comes back once the ball is out from under it. The shade waits for that.
+     Only the flat sheet of the floor fades, never the dish that stands the bowl in depth. */
+  .dish[data-above='true'] > .bowl {
+    animation: mp-glass 1.05s ease-in-out backwards;
+  }
+  .dish[data-above='true'] > .dishShade {
+    transition-delay: 0.7s;
+  }
+  .payShow {
+    animation: mp-pay-in 0.3s ease-out backwards;
+  }
+  .payCoin {
+    position: absolute;
+    left: calc(3cqw + var(--mp-across) * 88cqw);
+    top: -14cqh;
+    display: block;
+    width: 11cqh;
+    height: 11cqh;
+    border-radius: 50%;
+    /* Copper-nickel, as every medal of the game is (medalLook.ts): the jackpot is gold, and what it pays is medals. */
+    border: max(1px, 0.7cqh) solid #3f434a;
+    background: radial-gradient(circle at 36% 30%, #f4f6f8 0%, #b9bfc7 38%, #7c828b 74%, #5a5f67 100%);
+    box-shadow: inset 0 0 0 max(1px, 0.8cqh) rgba(255, 255, 255, 0.28);
+    animation: mp-rain 1.3s linear infinite backwards;
+    animation-delay: calc(var(--mp-wait) * 0.072s);
+  }
+}
+@keyframes mp-glass {
+  14%,
+  68% {
+    opacity: 0.28;
+  }
+}
+@keyframes mp-pay-in {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+/* From above the stage to below it, turning over as it falls. */
+@keyframes mp-rain {
+  from {
+    transform: translateY(0) rotateX(0deg);
+  }
+  to {
+    transform: translateY(130cqh) rotateX(900deg);
+  }
+}
+/* The run a ball is on: how many numbers in a row, a lamp for each, and the tower they have built. */
+.chain {
+  flex: none;
+  width: 33cqw;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 2.6cqh;
+}
+.chainTower {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 27cqh;
+}
+.chainTower .heap {
+  width: 11.5cqh;
+}
+.chainTotal {
+  padding: 0.1rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid #ffd65c;
+  background: rgba(10, 5, 32, 0.7);
+  font-size: clamp(0.74rem, 7.8cqh, 1.35rem);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: #ffe98a;
+}
+.caption {
+  /* One height whatever is in it, so a banner coming and going never moves the field below. */
+  height: 2.3em;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  text-align: center;
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.1rem 0.9rem;
+  font-size: clamp(0.62rem, 2.4vw, 0.8rem);
+  font-weight: 800;
+  letter-spacing: 0.03em;
+}
+.legend [data-tier='seven'] {
+  color: #ffb3c2;
+}
+.legend [data-tier='big'] {
+  color: #d9c8ff;
+}
+.legend [data-tier='small'] {
+  color: #a4f5c0;
+}
+.banner {
+  padding: 0 0.6rem;
+  font-size: clamp(1.05rem, 4.6vw, 1.6rem);
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: 0.06em;
+  color: #fff3a8;
+  -webkit-text-stroke: 1px #7a3b00;
+  text-shadow:
+    0 0 14px rgba(255, 214, 92, 0.95),
+    0 2px 0 #3a1d00;
+  animation: mp-pop 0.8s ease-in-out infinite alternate;
+}
+.banner[data-banner='reach'] {
+  color: #ffd0da;
+  -webkit-text-stroke: 1px #7a0026;
+  text-shadow:
+    0 0 14px rgba(255, 100, 140, 0.95),
+    0 2px 0 #3a0012;
+}
+.banner[data-banner='superReach'] {
+  color: #ffffff;
+  -webkit-text-stroke: 1px #7a0026;
+  text-shadow:
+    0 0 16px rgba(255, 226, 120, 1),
+    0 0 6px rgba(255, 100, 140, 0.95),
+    0 2px 0 #3a0012;
+  animation-duration: 0.4s;
+}
+@keyframes mp-pop {
+  from {
+    scale: 1;
+  }
+  to {
+    scale: 1.06;
+  }
+}
+@keyframes mp-flash {
+  from {
+    filter: brightness(1);
+  }
+  to {
+    filter: brightness(1.28);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .banner,
+  .rays,
+  .bulbs::before,
+  .bulbs::after,
+  .reels[data-line] .reel::before,
+  .cabinet[data-banner='jackpot'] .jackpotBox,
+  .cabinet[data-banner='jackpot'] .marquee {
+    animation: none;
+  }
+}
+
+/* The field */
+/* The stage: the whole cabinet in one picture. The screen is its back wall, and stands behind the two canvases. */
+.fieldWrap {
+  position: relative;
+  margin-top: 8px;
+  border-radius: 10px;
+  border: 2px solid #2a1c5c;
+  background: #05030d;
+  overflow: hidden;
+  line-height: 0;
+  /* What stands in the wall is placed and sized in shares of the stage's width. */
+  container-type: inline-size;
+}
+/* The 3D scene, on a canvas of its own under the field. With the canvas renderer it stays empty. */
+.scene {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.field {
+  position: relative;
+  display: block;
+  width: 100%;
+  /* The drawing's own shape; the cabinet sets it from the camera's numbers. */
+  aspect-ratio: 640 / 860;
+  cursor: ew-resize;
+  /* A vertical swipe still scrolls the page; a tap or a sideways drag aims the rail on that half. */
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* The screen, in the back wall. The room it stands in is seen through the scene's own camera, and the sheet it is
+   laid out on is stood exactly where the opening in the housing is: the cabinet works both out from the camera's
+   numbers, so the screen's picture and the scene in front of it agree at any size. Both canvases are over it, and
+   clear where it is. A press on the stage lands on the upper canvas, which finds the chest it was meant for.
+   Every size on the sheet is so many pixels of the drawing (--mp-u), so it is the same screen on a phone as on a
+   desk, only smaller. Nothing here is sized in em: a browser's smallest letter would hold a size up as the rest
+   went on shrinking. */
+.wallSpace {
+  position: absolute;
+  inset: 0;
+  line-height: normal;
+}
+.wall {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+}
+/* On the sheet: one line across the top, with the name of the game at its left, and under it the stage, as wide
+   as the sheet. When the machine has something to call out, that takes the whole line and the name gives way to
+   it until it is over. The words stay in one line, so the stage never moves. */
+.wall .screen {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: calc(5 * var(--mp-u)) calc(6 * var(--mp-u)) calc(4 * var(--mp-u));
+  gap: calc(3 * var(--mp-u)) calc(8 * var(--mp-u));
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  border: 0;
+  outline: 0;
+  border-radius: 0;
+}
+.wall .screenTop {
+  grid-area: 1 / 1;
+  align-self: center;
+  gap: 0;
+}
+.wall .screenTitle {
+  padding: calc(1.5 * var(--mp-u)) calc(8 * var(--mp-u));
+  font-size: calc(16 * var(--mp-u));
+  line-height: 1.2;
+  letter-spacing: 0.08em;
+}
+/* Out of sight while a banner has the line, but still there to be read out. */
+.wall .screen:not([data-banner='none']) .screenTitle {
+  opacity: 0;
+}
+/* The hold's lamps are in the cabinet now, on the shelf under the screen, where the scene draws them. What says
+   how many are lit stays here for whoever cannot see them. */
+.wall .stock {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.wall .stage {
+  grid-area: 2 / 1 / 3 / 3;
+}
+.wall .caption {
+  grid-area: 1 / 1 / 2 / 3;
+  align-self: center;
+  height: auto;
+  min-width: 0;
+}
+/* What each line of the slot leads to is under the stage instead: there is no room for it here. */
+.wall .legend {
+  display: none;
+}
+.wall .banner {
+  padding: 0 calc(4 * var(--mp-u));
+  font-size: calc(27 * var(--mp-u));
+  line-height: 1.2;
+  white-space: nowrap;
+  -webkit-text-stroke-width: max(0.5px, calc(1 * var(--mp-u)));
+}
+/* What stands on the stage beside a wheel or over a board has sizes of its own that stop getting smaller at some
+   point. In the wall they go on following the stage. Inside the stage a cqw or a cqh is the stage's. */
+.wall .rollHint {
+  font-size: 8cqh;
+}
+.wall .bonusHint {
+  font-size: 7.6cqh;
+}
+.wall .chainLabel {
+  font-size: 7.2cqh;
+  letter-spacing: 0.04em;
+}
+.wall .chainLamps {
+  gap: 1cqw;
+}
+.wall .chainLamps .lamp {
+  box-sizing: border-box;
+  width: 5.8cqw;
+  border-width: max(1px, 0.5cqw);
+}
+.wall .chainTotal {
+  padding: 0.5cqh 1.6cqw;
+  font-size: 7.8cqh;
+}
+/* The screen's lower corners are cut out for the windows the towers are stacked in, with the count over each
+   (works.ts). In the wall what stands low on the stage keeps clear of them: the slot's board is narrower, and the
+   column beside the wheel or the bowls stands in from the right, each by as much as the windows take of the screen
+   (--mp-stage-in, which ScreenPanel.tsx works out from them). */
+.wall .screen:not([data-mode='sugoroku']) .boardPlane {
+  --mp-board-width: calc(100cqw - 2 * var(--mp-stage-in, 4cqw));
+  left: var(--mp-stage-in, 4cqw);
+}
+.wall .wheelWindow,
+.wall .bowlWindow {
+  width: calc(66cqw - var(--mp-stage-in, 4cqw));
+}
+.wall .chain {
+  width: 31cqw;
+  margin-right: var(--mp-stage-in, 4cqw);
+}
+/* What each line of the slot leads to, under the stage. */
+.legendBelow {
+  display: flex;
+  justify-content: center;
+  margin-top: 6px;
+}
+
+/* The control panel: a feed button for each rail at either end, the medals on a plate between them, and under
+   them an aim for each rail and the switches. */
+.panel {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'left credit right'
+    'aims aims aims'
+    'toggles toggles toggles';
+  align-items: center;
+  gap: 0.55rem 0.7rem;
+  margin-top: 8px;
+  padding: 0.6rem 0.7rem;
+  border-radius: 6px 6px 14px 14px;
+  background: linear-gradient(180deg, #2f2456, #171032);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+.credit {
+  grid-area: credit;
+  justify-self: center;
+  display: grid;
+  justify-items: center;
+  gap: 0.1rem;
+  min-width: min(100%, 7.5rem);
+  padding: 0.45rem 0.9rem;
+  border-radius: 10px;
+  border: 1px solid #4b3f8a;
+  background: #0b0620;
+}
+.creditLabel {
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: #cfc6ff;
+}
+.creditValue {
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(1.25rem, 5vw, 1.7rem);
+  font-weight: 900;
+  line-height: 1.1;
+  color: #ffe98a;
+  text-shadow: 0 0 10px rgba(255, 214, 92, 0.6);
+}
+.aims {
+  grid-area: aims;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0.7rem;
+}
+.aim {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+.aim[data-arm='1'] .aimLabel {
+  flex-direction: row-reverse;
+}
+.aimLabel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #cfc6ff;
+}
+.aimKeys {
+  display: inline-flex;
+  gap: 0.2rem;
+}
+/* A key of the keyboard, written on what it works. It is shown only where there is likely to be a keyboard: a
+   device with a pointer that can hover and point finely. A phone or a tablet shows none. */
+.keyCap {
+  display: none;
+  min-width: 1.35em;
+  padding: 0.05em 0.3em;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-bottom-width: 2px;
+  background: #0b0620;
+  color: #f4f1ff;
+  font-family: inherit;
+  font-size: 0.7rem;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: 0;
+  text-align: center;
+}
+.keysNote {
+  display: none;
+  margin: 6px 0 0;
+  font-size: 0.72rem;
+  line-height: 1.4;
+  text-align: center;
+  color: #cfc6ff;
+}
+@media (hover: hover) and (pointer: fine) {
+  .keyCap {
+    display: inline-block;
+  }
+  .keysNote {
+    display: block;
+  }
+}
+.aimSlider {
+  width: 100%;
+  accent-color: var(--mp-neon);
+}
+.toggles {
+  grid-area: toggles;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.4rem;
+}
+.toggle {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  border: 1px solid #6a5fb5;
+  background: #1a1238;
+  color: #ece8ff;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.toggle[aria-pressed='true'] {
+  border-color: transparent;
+  background: var(--mp-neon);
+  color: #03202a;
+}
+/* The button that opens the sound settings: a switch with nothing on it but its picture, lit while they are open. */
+.soundMore {
+  padding-inline: 0.6rem;
+}
+.soundMore[aria-expanded='true'] {
+  border-color: var(--mp-neon);
+  box-shadow: 0 0 0 1px var(--mp-neon);
+}
+.soundMoreIcon {
+  display: block;
+  width: 1.05rem;
+  height: 1.05rem;
+}
+/* The sound settings, in a row of their own under the switches, as wide as the panel: the volume, and beside it the
+   switch for the background loop alone and the switch for the arcade round the cabinet. On a phone the row is as
+   short as an aim slider. */
+.soundPanel {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.4rem 0.5rem;
+  padding: 0.45rem 0.65rem 0.5rem;
+  border-radius: 10px;
+  border: 1px solid #4b3f8a;
+  background: #0b0620;
+}
+/* Its switches are as tall as the switches above them, which a picture on one of them makes taller than their words.
+   They keep their words on one line and are no wider than those need, so that the slider has the rest of the row. */
+.soundPanel .toggle {
+  min-height: 2.15rem;
+  padding-inline: 0.5rem;
+  white-space: nowrap;
+}
+/* On the narrowest phones the volume has a line to itself, and the two switches share the one under it. */
+@media (max-width: 350px) {
+  .soundPanel {
+    grid-template-columns: 1fr 1fr;
+  }
+  .soundPanel .volume {
+    grid-column: 1 / -1;
+  }
+  .soundPanel .toggle {
+    justify-content: center;
+  }
+}
+/* Its one column is as wide as the room the row gives it and no wider, whatever its words would like: left to
+   itself the column takes the width of the words over the slider, and in a row with three things in it the slider
+   then lies over the switch beside it. */
+.volume {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.15rem;
+  min-width: 0;
+}
+.volumeLabel {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.4rem;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #cfc6ff;
+}
+.volumeValue {
+  font-variant-numeric: tabular-nums;
+  color: #f4f1ff;
+}
+.volumeMark {
+  margin-left: 0.35em;
+  font-weight: 700;
+  color: #cfc6ff;
+}
+/* The slider, and behind it a notch in the middle of its travel: the level the cabinet was made at. */
+.volumeTrack {
+  position: relative;
+  display: grid;
+}
+.volumeTrack::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: rgba(255, 255, 255, 0.55);
+  pointer-events: none;
+}
+/* A range input has a width of its own that it will not go under unless it is told it may: with three things in the
+   row, on a narrow phone, it would stay that wide and lie over the switch beside it. */
+.volumeSlider {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  margin: 0.2rem 0;
+  accent-color: var(--mp-neon);
+}
+.volumeSlider:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+/* A rail's feed button: a big round arcade button at its own end of the panel. Two of them are held down at once
+   with two fingers, so a touch on one is the button's alone: the browser does not scroll, zoom or select with it. */
+.feed {
+  position: relative;
+  appearance: none;
+  display: grid;
+  place-items: center;
+  width: clamp(4.8rem, 23vw, 6rem);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 3px solid #fff3b0;
+  background: radial-gradient(circle at 35% 30%, #fff3b0 0%, #f6c544 45%, #b97c0c 100%);
+  color: #2a1700;
+  box-shadow:
+    0 5px 0 #6b4504,
+    0 8px 16px rgba(0, 0, 0, 0.5);
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.feed[data-arm='0'] {
+  grid-area: left;
+}
+.feed[data-arm='1'] {
+  grid-area: right;
+}
+.feedLetter {
+  font-size: clamp(1.7rem, 8vw, 2.2rem);
+  font-weight: 900;
+  line-height: 1;
+}
+.feed .keyCap {
+  position: absolute;
+  bottom: 9%;
+  left: 50%;
+  transform: translateX(-50%);
+}
+/* Held down, by a finger or by its key. */
+.feed[data-held='true']:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow:
+    0 2px 0 #6b4504,
+    0 4px 10px rgba(0, 0, 0, 0.5);
+}
+.feed:disabled {
+  border-color: #6a6480;
+  background: #3b3555;
+  color: #b9b3d0;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+.refill {
+  appearance: none;
+  width: 100%;
+  margin-top: 8px;
+  padding: 0.7rem 1rem;
+  border-radius: 12px;
+  border: 2px solid #ffd65c;
+  background: #1a1238;
+  color: #ffe98a;
+  font-weight: 800;
+  cursor: pointer;
+}
+.chest:focus-visible,
+.toggle:focus-visible,
+.feed:focus-visible,
+.outNote {
+  margin: 8px 0 0;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  color: #ffe98a;
+  text-align: center;
+}
+.refill:focus-visible,
+.aimSlider:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .feed[data-held='true']:not(:disabled) {
+    transform: none;
+  }
+}
+
+/* ---------- Phone feel ----------
+   What makes the cabinet sit right under a thumb. Nothing in it selects, zooms or calls up a menu; every control
+   is at least 44 px to hit; the switches of feel have a row of their own; and the cabinet can fill the screen.
+   These rules come after the controls' own and only add to them. */
+
+/* Nothing in the cabinet is text to select or copy. A long press on a button used to select the nearest words (the
+   medals on the plate, a slider's label) and bring up the callout over them, and a double tap zoomed the page.
+   `manipulation` still lets the page be scrolled and pinched from here; the field and the feed buttons, which
+   allow less, keep their own. */
+.cabinet {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+/* Under a notch or a home bar, where the page is laid out to the edges of the screen. */
+.root {
+  padding-left: max(clamp(0.75rem, 3vw, 1.5rem), env(safe-area-inset-left, 0px));
+  padding-right: max(clamp(0.75rem, 3vw, 1.5rem), env(safe-area-inset-right, 0px));
+  padding-bottom: max(3rem, env(safe-area-inset-bottom, 0px));
+}
+/* Every control is at least 44 px to hit. The switches and the tabs were 32 to 37 px tall: they look as they did,
+   and what takes the touch is a strip 44 px tall through the middle of each. The rows of switches are far enough
+   apart that the strips of two rows do not meet, with a pixel to spare (see .feel). The refill is simply that tall.
+   The strip is placed by its top, not moved there by a transform: Firefox hit-tests a moved one on the screen's
+   pixels, and it was a quarter of a pixel short of 44 there. */
+.toggle,
+.tab {
+  position: relative;
+}
+.toggle::after,
+.tab::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(50% - 22px);
+  height: 44px;
+}
+.refill {
+  min-height: 44px;
+}
+.toggle {
+  justify-content: center;
+  touch-action: manipulation;
+}
+.toggle svg {
+  flex: none;
+}
+.toggles {
+  margin-top: 0.15rem;
+}
+/* A slider of the cabinet, an aim's or the volume's: a box 44 px tall to hit, drawn by the panel's own sheet as a
+   fader in a slot (ControlPanel.module.css). A sideways drag is the slider's, and a swipe up or down it still
+   scrolls the page. The box is taller than the slot looks, so an aim's is drawn up under its label, and the
+   volume's takes no more room in its row than a bare track would: the notch behind it, at the level the cabinet
+   was made at, is taller than the fader's cap and shows over and under it. */
+.aim {
+  position: relative;
+}
+.aimSlider,
+.volumeSlider {
+  -webkit-appearance: none;
+  appearance: none;
+  position: relative;
+  z-index: 1;
+  display: block;
+  height: 44px;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+.aimSlider {
+  margin: -4px 0 -6px;
+}
+.volumeSlider {
+  margin: -8px 0 -12px;
+}
+.aimSlider::-webkit-slider-runnable-track,
+.volumeSlider::-webkit-slider-runnable-track {
+  box-sizing: border-box;
+}
+.aimSlider::-webkit-slider-thumb,
+.volumeSlider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  box-sizing: border-box;
+}
+.aimSlider::-moz-range-track,
+.volumeSlider::-moz-range-track {
+  box-sizing: border-box;
+}
+.aimSlider::-moz-range-thumb,
+.volumeSlider::-moz-range-thumb {
+  box-sizing: border-box;
+}
+.volumeTrack::before {
+  top: -5px;
+  bottom: -9px;
+}
+/* The switches of feel: one short row under the others. Under it comes whatever row a switch has opened, the sound
+   settings', and last, while the rails swing, a line that says what to do about it. It stands a pixel further from
+   the row above than the two rows' 44 px strips need: in Chromium and WebKit a point up to a pixel above a box
+   still hits it, and with the strips 0.4 px apart Swing's took the foot of Auto's, which was 43.6 px Auto's own. */
+.feel {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+  margin-top: calc(0.1rem + 1px);
+}
+.feelRow {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.7rem 0.3rem;
+}
+/* Three of them fit in one row on the narrowest phone that has all three, 360 px wide. */
+.feelRow .toggle {
+  min-height: 2.15rem;
+  padding-left: 0.5rem;
+  padding-right: 0.5rem;
+  font-size: 0.76rem;
+}
+.feelNote {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 0.72rem;
+  line-height: 1.4;
+  text-align: center;
+  color: #cfc6ff;
+}
+
+/* The cabinet filling the screen: the picture and its controls and nothing else, laid out to fit without scrolling.
+   The stage takes the room the rest leaves and the picture is as large as fits in it, so its canvases are told a new
+   size and stay sharp. Upright, the controls are under the stage, as on the page. */
+.cabinet:fullscreen {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  margin: 0;
+  padding: max(6px, env(safe-area-inset-top, 0px)) max(8px, env(safe-area-inset-right, 0px)) max(6px, env(safe-area-inset-bottom, 0px))
+    max(8px, env(safe-area-inset-left, 0px));
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  /* Nothing behind it to scroll or to pull down, and what does not fit a very small screen can still be reached. */
+  overflow: hidden auto;
+  overscroll-behavior: none;
+  container-type: size;
+}
+.cabinet:fullscreen > .bulbs,
+.cabinet:fullscreen > .keysNote {
+  display: none;
+}
+/* What hangs from the top of the cabinet without taking up room there (the place of the toast for a record, which
+   is the cabinet's first child) is not one of the things these layouts lay out. It hangs from the top of the screen
+   instead, in a band over the sign or the name, clear of the controls. The band is as tall as a toast and no
+   taller: the track a toast's rail runs in on the page is as tall as the stage is wide there, and would give a
+   screen on its side something to scroll. */
+.cabinet:fullscreen > :first-child:not(.bulbs) {
+  position: absolute;
+  z-index: 6;
+  top: max(6px, env(safe-area-inset-top, 0px));
+  left: max(8px, env(safe-area-inset-left, 0px));
+  right: max(8px, env(safe-area-inset-right, 0px));
+  height: 7rem;
+  overflow: hidden;
+  pointer-events: none;
+}
+.cabinet:fullscreen .marquee,
+.cabinet:fullscreen .legendBelow,
+.cabinet:fullscreen .panel,
+.cabinet:fullscreen .refill,
+.cabinet:fullscreen .outNote {
+  flex: none;
+  margin-top: 0;
+}
+/* The sign is thinner here than on the page, and still has room at its top and bottom edges for its rows of bulbs. */
+.cabinet:fullscreen .marquee {
+  padding: 8px 0.7rem;
+}
+/* The stage is the room that is left, and the picture stands in the middle of it, as large as fits: the three sheets
+   it is made of, the screen's, the scene's and the field's, each get that size. */
+.cabinet:fullscreen .fieldWrap {
+  flex: 1 1 0;
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  margin-top: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  overflow: visible;
+  container-type: size;
+}
+.cabinet:fullscreen .wallSpace,
+.cabinet:fullscreen .scene,
+.cabinet:fullscreen .field {
+  grid-area: 1 / 1;
+  position: relative;
+  inset: auto;
+  width: min(100cqw, 100cqh * 640 / 860);
+  height: auto;
+  aspect-ratio: 640 / 860;
+  border-radius: 10px;
+}
+/* A pixel of the drawing is a share of the picture's width now, not of the stage's: for the room the screen stands
+   in, and, exactly as on the page, for everything on its sheet. */
+.cabinet:fullscreen .wallSpace {
+  --mp-u: calc(min(100cqw, 100cqh * 640 / 860) / 640);
+  background: #05030d;
+  container-type: inline-size;
+}
+.cabinet:fullscreen .wall {
+  --mp-u: calc(100cqw / 640);
+}
+/* There is no page to scroll here, so a finger on the field is aiming whichever way it moves. */
+.cabinet:fullscreen .field {
+  touch-action: none;
+}
+/* A short screen held upright gives the stage what it can: the name on one line, no legend, smaller buttons. */
+@media (orientation: portrait) and (max-height: 720px) {
+  .cabinet:fullscreen .logoSub,
+  .cabinet:fullscreen .legendBelow {
+    display: none;
+  }
+  .cabinet:fullscreen .feed {
+    width: 4.5rem;
+  }
+  .cabinet:fullscreen .panel {
+    padding: 0.45rem 0.7rem;
+  }
+  /* While the sound settings are open there, the line about Swing gives its room to the stage. */
+  .cabinet:fullscreen .panel:has(.soundPanel) .feelNote {
+    display: none;
+  }
+}
+/* On its side, the stage stands in the middle at the full height of the screen, and the controls are at either hand:
+   the left rail's under the left thumb and the right rail's under the right, as on a handheld. */
+@media (orientation: landscape) {
+  .cabinet:fullscreen {
+    display: grid;
+    grid-template-columns: minmax(0, 22rem) auto minmax(0, 22rem);
+    grid-template-rows: auto auto auto minmax(min-content, 1fr) auto auto;
+    grid-template-areas:
+      'logo stage jackpot'
+      'credit stage toggles'
+      'feel stage sound'
+      'note stage refill'
+      'aimL stage aimR'
+      'feedL stage feedR';
+    justify-content: center;
+    align-items: center;
+    gap: 6px 12px;
+  }
+  .cabinet:fullscreen .marquee,
+  .cabinet:fullscreen .panel,
+  .cabinet:fullscreen .aims {
+    display: contents;
+  }
+  /* The control panel is in two halves here, one under each hand: a plate of the same make as the panel's, behind
+     that hand's controls from the top of the screen to the bottom. */
+  .cabinet:fullscreen::before,
+  .cabinet:fullscreen::after {
+    content: '';
+    grid-row: 1 / -1;
+    align-self: stretch;
+    justify-self: stretch;
+    z-index: -1;
+    margin: -1px -5px;
+    border-radius: 10px;
+    background:
+      radial-gradient(circle at 9px 9px, #f1f3f9 0 1px, #9096ab 1.2px 2.6px, #23203a 2.8px 3.8px, transparent 4px),
+      radial-gradient(circle at calc(100% - 9px) 9px, #f1f3f9 0 1px, #9096ab 1.2px 2.6px, #23203a 2.8px 3.8px, transparent 4px),
+      radial-gradient(circle at 9px calc(100% - 9px), #f1f3f9 0 1px, #9096ab 1.2px 2.6px, #23203a 2.8px 3.8px, transparent 4px),
+      radial-gradient(circle at calc(100% - 9px) calc(100% - 9px), #f1f3f9 0 1px, #9096ab 1.2px 2.6px, #23203a 2.8px 3.8px, transparent 4px),
+      repeating-linear-gradient(118deg, rgba(255, 255, 255, 0.022) 0 1px, transparent 1px 4px),
+      linear-gradient(180deg, #41327a 0%, #2a1e56 38%, #1a1238 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.34),
+      inset 0 0 0 1px rgba(255, 255, 255, 0.07),
+      inset 0 -2px 0 rgba(0, 0, 0, 0.55);
+    pointer-events: none;
+  }
+  .cabinet:fullscreen::before {
+    grid-column: 1;
+  }
+  .cabinet:fullscreen::after {
+    grid-column: 3;
+  }
+  .cabinet:fullscreen .legendBelow {
+    display: none;
+  }
+  /* The band a record's toast hangs in is over the top of the stage here, as wide as the picture: the top of the
+     back wall, as on the page, and clear of both hands' plates. */
+  .cabinet:fullscreen > :first-child:not(.bulbs) {
+    left: 50%;
+    right: auto;
+    width: min(100cqw - 20rem, 100cqh * 640 / 860);
+    transform: translateX(-50%);
+  }
+  .cabinet:fullscreen .fieldWrap {
+    grid-area: stage;
+    align-self: stretch;
+    width: min(100cqw - 20rem, 100cqh * 640 / 860);
+  }
+  .cabinet:fullscreen .logo {
+    grid-area: logo;
+  }
+  .cabinet:fullscreen .logoMain {
+    font-size: min(1.7rem, 2.5cqw);
+  }
+  .cabinet:fullscreen .logoSub {
+    font-size: min(0.78rem, 1.2cqw);
+  }
+  .cabinet:fullscreen .jackpotBox {
+    grid-area: jackpot;
+    justify-self: end;
+  }
+  .cabinet:fullscreen .credit {
+    grid-area: credit;
+    justify-self: start;
+  }
+  .cabinet:fullscreen .toggles {
+    grid-area: toggles;
+    justify-content: flex-end;
+    gap: 0.7rem 0.3rem;
+  }
+  /* The sound settings open under the switches that open them, at the right hand. The slider is never wider than
+     the room it has, whatever its label would like. */
+  .cabinet:fullscreen .soundPanel {
+    grid-area: sound;
+    align-self: start;
+  }
+  .cabinet:fullscreen .volume {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cabinet:fullscreen .feel {
+    grid-area: feel;
+    align-self: start;
+  }
+  .cabinet:fullscreen .feelRow {
+    justify-content: flex-start;
+  }
+  .cabinet:fullscreen .feelNote {
+    grid-area: note;
+    align-self: start;
+    text-align: left;
+  }
+  .cabinet:fullscreen .refill,
+  .cabinet:fullscreen .outNote {
+    grid-area: refill;
+    align-self: start;
+  }
+  .cabinet:fullscreen .aim[data-arm='0'] {
+    grid-area: aimL;
+  }
+  .cabinet:fullscreen .aim[data-arm='1'] {
+    grid-area: aimR;
+  }
+  .cabinet:fullscreen .feed {
+    width: clamp(4.5rem, 22cqh, 6rem);
+  }
+  .cabinet:fullscreen .feed[data-arm='0'] {
+    grid-area: feedL;
+    justify-self: start;
+    margin: 0 0 6px 10px;
+  }
+  .cabinet:fullscreen .feed[data-arm='1'] {
+    grid-area: feedR;
+    justify-self: end;
+    margin: 0 10px 6px 0;
+  }
+}
+/* A phone on its side is short. The line about Swing gives way there (the marks over the sliders stay), and the
+   medals' plate and the feed buttons are a little smaller, so that the sound settings fit when they are open. */
+@media (orientation: landscape) and (max-height: 480px) {
+  .cabinet:fullscreen .feelNote {
+    display: none;
+  }
+  .cabinet:fullscreen .credit {
+    padding: 0.2rem 0.8rem;
+  }
+  .cabinet:fullscreen .creditValue {
+    font-size: 1.35rem;
+  }
+  .cabinet:fullscreen .feed {
+    width: clamp(4.2rem, 20cqh, 6rem);
+  }
+  .cabinet:fullscreen .feed[data-arm] {
+    margin-bottom: 1px;
+  }
+}
+/* On its side the column at the right hand is too narrow, on a phone, for the volume's slider and its two switches
+   side by side. So there the volume's words have a line, the slider under them has the width of the row, and the
+   switch for the loop and the switch for the arcade share the line under that, each half of it. The switches stand
+   far enough under the track for the slider's 44 px and theirs not to meet: a touch within 22 px of the track is the
+   slider's, and the next 44 px down are the switch's. */
+@media (orientation: landscape) {
+  .cabinet:fullscreen .soundPanel {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      'words words'
+      'track track'
+      'music arcade';
+    /* Three lines in a column of a screen that is 360 px tall on some phones: they stand close, so that the row,
+       open, still leaves the screen several pixels to spare. */
+    gap: 0.25rem 0.5rem;
+    padding: 0.3rem 0.65rem;
+  }
+  .cabinet:fullscreen .volume {
+    display: contents;
+  }
+  /* The words' line is as tall as its letters need in either language, and no taller for a font that leaves more. */
+  .cabinet:fullscreen .volumeLabel {
+    grid-area: words;
+    line-height: 1.2;
+  }
+  .cabinet:fullscreen .volumeTrack {
+    grid-area: track;
+  }
+  /* Nothing is written over the slider there, so it takes no more room than a bare track. */
+  .cabinet:fullscreen .volumeSlider {
+    margin: -11px 0;
+  }
+  .cabinet:fullscreen .volumeTrack::before {
+    top: -7px;
+    bottom: -7px;
+  }
+  .cabinet:fullscreen .soundPanel .toggle {
+    grid-area: music;
+    justify-content: center;
+    z-index: 2;
+    margin-top: 10px;
+  }
+  .cabinet:fullscreen .soundPanel .toggle + .toggle {
+    grid-area: arcade;
+  }
+}
+
+/* The tally beside the cabinet */
+.tally,
+.panelBox {
+  min-width: 0;
+  background: var(--games-route-surface);
+  border: 1px solid var(--games-route-border);
+  border-radius: 16px;
+  padding: 1rem 1.1rem;
+  box-shadow: var(--games-route-shadow);
+}
+.tallyTitle,
+.blockTitle {
+  margin: 0 0 0.5rem;
+  font-size: 1.05rem;
+  font-weight: 780;
+}
+.tallyGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin: 0;
+}
+.tallyItem {
+  padding: 0.5rem 0.65rem;
+  border-radius: 10px;
+  background: var(--games-route-surface-raised);
+  border: 1px solid var(--games-route-border);
+}
+.tallyItem dt {
+  color: var(--games-route-muted);
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+.tallyItem dd {
+  margin: 0.1rem 0 0;
+  font-size: 1.15rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 980px) {
+  .tally {
+    max-width: 640px;
+    width: 100%;
+    margin: 0 auto;
+  }
+  .tallyGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.note {
+  margin: 0.5rem 0 0;
+  color: var(--games-route-muted);
+  font-size: 0.82rem;
+  line-height: 1.55;
+}
+/* The note that the machine is saved turns into a warning when it could not be, on this device or on the account. */
+.note[data-saved='false'],
+.note[data-where='offline'],
+.note[data-where='unreadable'] {
+  color: var(--mp-lose-text);
+}
+.noteLink {
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+}
+.noteLink:focus-visible {
+  outline: 2px solid var(--games-route-fg);
+  outline-offset: 2px;
+}
+/* The member's card is in a machine in another tab: a plate over the field, and a button to play this one again. */
+.cardAway {
+  position: absolute;
+  inset: auto 6% 38% 6%;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.9rem 1rem;
+  border-radius: 12px;
+  border: 2px solid #ffd65c;
+  background: rgba(10, 6, 26, 0.92);
+  color: #fff6d6;
+  line-height: 1.45;
+  text-align: center;
+  font-size: 0.92rem;
+}
+.cardAway p {
+  margin: 0;
+}
+.cardAwayButton {
+  appearance: none;
+  min-height: 44px;
+  padding: 0.5rem 1.4rem;
+  border-radius: 999px;
+  border: 2px solid #ffd65c;
+  background: #ffd65c;
+  color: #1a1238;
+  font-weight: 800;
+  cursor: pointer;
+}
+.cardAwayButton:focus-visible {
+  outline: 3px solid #ffffff;
+  outline-offset: 2px;
+}
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------- Odds & simulation ---------- */
+.oddsLayout {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+}
+.lead {
+  margin: 0;
+  max-width: 72ch;
+  line-height: 1.6;
+}
+.body {
+  margin: 0.5rem 0 0;
+  max-width: 72ch;
+  line-height: 1.6;
+  font-size: 0.93rem;
+}
+.diagramGrid {
+  display: grid;
+  grid-template-columns: minmax(220px, 300px) minmax(0, 1fr);
+  gap: 1rem 1.4rem;
+  align-items: start;
+}
+@media (max-width: 720px) {
+  .diagramGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.diagram {
+  display: block;
+  width: 100%;
+  max-width: 300px;
+  margin: 0 auto;
+  height: auto;
+}
+.parts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.55rem;
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
+.parts li {
+  display: grid;
+  grid-template-columns: 1.6rem minmax(0, 1fr);
+  gap: 0.5rem;
+}
+.partBadge {
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  background: var(--games-route-fg);
+  color: var(--games-route-surface);
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+.parts strong {
+  font-weight: 780;
+}
+.tableWrap {
+  overflow-x: auto;
+  margin-top: 0.4rem;
+}
+.oddsTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+}
+.oddsTable th,
+.oddsTable td {
+  padding: 0.45rem 0.6rem;
+  text-align: left;
+  border-bottom: 1px solid var(--games-route-border);
+  vertical-align: middle;
+}
+.oddsTable thead th {
+  color: var(--games-route-muted);
+  font-size: 0.76rem;
+  font-weight: 700;
+  background: var(--games-route-surface-raised);
+}
+.oddsTable tbody th {
+  font-weight: 700;
+}
+/* The table of the bowls' holes is in three parts, one for each bowl, each under a row that names the bowl. What is
+   written under a hole, in smaller letters, is how many of the bowl's holes are like it and how it is paid. */
+.oddsTable .groupHead {
+  padding-top: 0.8rem;
+  color: var(--games-route-muted);
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+/* The heads of its two columns of chances are over numbers, like them to the right, but may break into two lines:
+   on a phone that leaves the room to the column that has the words. */
+.oddsTable .numHead {
+  text-align: right;
+}
+@media (min-width: 40rem) {
+  .oddsTable .numHead {
+    white-space: nowrap;
+  }
+}
+.holeNote {
+  display: block;
+  margin-top: 0.15rem;
+  color: var(--games-route-muted);
+  font-size: 0.78rem;
+  font-weight: 400;
+  line-height: 1.45;
+}
+.oddsTable tr[data-best='true'] th,
+.oddsTable tr[data-best='true'] td {
+  background: rgba(22, 163, 74, 0.1);
+}
+.oddsTable td[data-sign='pos'] {
+  color: var(--mp-win-text);
+  font-weight: 700;
+}
+.oddsTable td[data-sign='neg'] {
+  color: var(--mp-lose-text);
+  font-weight: 700;
+}
+.boardTable th,
+.boardTable td {
+  padding: 0.4rem 0.35rem;
+  text-align: center;
+}
+.boardTable td[data-fever='true'] {
+  color: var(--mp-win-text);
+  font-weight: 800;
+}
+.aimCell {
+  white-space: nowrap;
+}
+.num {
+  text-align: right !important;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.formula {
+  margin: 0.7rem 0;
+  padding: 0.7rem 0.9rem;
+  border-radius: 10px;
+  border: 1px solid var(--games-route-border);
+  background: var(--games-route-surface-raised);
+  font-weight: 700;
+  line-height: 1.5;
+  overflow-x: auto;
+}
+.calc {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.8rem 1.2rem;
+  margin-top: 0.8rem;
+}
+.calcField {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+}
+.calcLabel {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.6rem;
+  font-size: 0.84rem;
+  color: var(--games-route-muted);
+}
+.calcLabel strong {
+  color: var(--games-route-fg);
+  font-variant-numeric: tabular-nums;
+}
+.slider {
+  width: 100%;
+  /* 44 px to hit, as every control on the floor (tests/e2e/medal-tap-targets.spec.ts): the track and the thumb are
+     drawn in the middle of it, as before; only what takes a finger is taller. */
+  height: 44px;
+  margin: 0;
+  accent-color: var(--mp-s-centre);
+}
+.calcResult {
+  margin-top: 0.9rem;
+  padding: 0.7rem 0.9rem;
+  border-radius: 12px;
+  border: 1px solid var(--games-route-border);
+  background: var(--games-route-surface-raised);
+}
+.calcValue {
+  font-size: 1.6rem;
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+}
+.calcValue[data-sign='pos'] {
+  color: var(--mp-win-text);
+}
+.calcValue[data-sign='neg'] {
+  color: var(--mp-lose-text);
+}
+.formRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.7rem 1rem;
+  margin-top: 0.8rem;
+}
+.formField {
+  display: grid;
+  gap: 0.25rem;
+}
+.fieldLabel {
+  color: var(--games-route-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.select {
+  appearance: auto;
+  padding: 0.5rem 0.6rem;
+  border-radius: 10px;
+  border: 1px solid var(--games-route-border);
+  background: var(--games-route-surface-raised);
+  color: var(--games-route-fg);
+  font: inherit;
+}
+.chartBlock {
+  margin-top: 0.9rem;
+}
+.chartTitle {
+  margin: 0 0 0.4rem;
+  font-size: 0.92rem;
+  font-weight: 760;
+}
+.simTable {
+  margin-top: 0.8rem;
+}
+.swatch {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 0.4rem;
+  vertical-align: -2px;
+}
+.legendList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1rem;
+  margin: 0.4rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+.legendList li {
+  display: inline-flex;
+  align-items: center;
+}
+.facts {
+  margin: 0.7rem 0 0;
+  padding-left: 1.3rem;
+  list-style: disc;
+  font-size: 0.88rem;
+  line-height: 1.6;
+  color: var(--games-route-muted);
+}
+.infoP {
+  line-height: 1.6;
+  margin: 0 0 0.85rem;
+}
+
+/* ---------- 44 px to hit ----------
+   Every control on a phone is at least 44 px to hit (tests/e2e/medal-tap-targets.spec.ts). Last in the sheet, so
+   that it holds over the narrower rules above. */
+.tab {
+  min-width: 44px;
+}

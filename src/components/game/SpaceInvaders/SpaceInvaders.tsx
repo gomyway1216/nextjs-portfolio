@@ -17,6 +17,7 @@ import {
   Enemy,
   EnemyType,
   Difficulty,
+  ENEMY_CONFIGS,
   CANVAS_WIDTH,
   CANVAS_HEIGHT,
   SHIELD_BLOCK_SIZE,
@@ -27,6 +28,23 @@ import {
 } from './types';
 import { createGameState, updateGame, updateJoinerGame } from './GameEngine';
 import { getSpaceInvadersStrings } from './i18n';
+import { controlOf, isKeyboardFocusedControl } from './keyboardFocus';
+import {
+  Effect,
+  PLAYER_BURST_MS,
+  captureFormation,
+  clearedByHostWaveChange,
+  createFormationSnapshot,
+  destroyedSince,
+  effectProgress,
+  hasVisibleEffects,
+  spawnBurst,
+  spawnKillFeedback,
+  spawnPopup,
+  stepEffects,
+  stepEffectsTail,
+} from './effects';
+import { RunStats, accuracyPercent, createRunStats, formatDuration, recordFrame, totalKills } from './runStats';
 import { Sounds, initAudio } from './sounds';
 import { useMultiplayer } from './useMultiplayer';
 import { MultiplayerLobby } from './MultiplayerLobby';
@@ -201,7 +219,53 @@ function drawUFO(ctx: CanvasRenderingContext2D, x: number, y: number, width: num
   }
 }
 
+const UFO_EFFECT_COLOR = '#fca5a5';
+const BURST_RAYS = 8;
+
+// Draw the hit bursts and score pop-ups. With reduced motion the bursts are
+// skipped and the pop-ups fade in place instead of drifting.
+function drawEffects(ctx: CanvasRenderingContext2D, effects: Effect[], reducedMotion: boolean) {
+  for (const effect of effects) {
+    const p = effectProgress(effect);
+    if (effect.kind === 'burst') {
+      if (reducedMotion) continue;
+      const reach = effect.radius * (1 - (1 - p) * (1 - p));
+      const size = 1.5 + 3 * (1 - p);
+      ctx.globalAlpha = 1 - p;
+      ctx.fillStyle = effect.color;
+      for (let i = 0; i < BURST_RAYS; i++) {
+        const angle = (i / BURST_RAYS) * Math.PI * 2 + 0.4;
+        ctx.fillRect(
+          effect.x + Math.cos(angle) * reach - size / 2,
+          effect.y + Math.sin(angle) * reach - size / 2,
+          size,
+          size
+        );
+      }
+    } else {
+      ctx.globalAlpha = 1 - p * p;
+      ctx.font = 'bold 15px Arial';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const y = reducedMotion ? effect.y : effect.y - 22 * p;
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(5, 6, 12, 0.85)';
+      ctx.strokeText(effect.text, effect.x, y);
+      ctx.fillStyle = effect.color;
+      ctx.fillText(effect.text, effect.x, y);
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+
 type GameMode = 'menu' | 'single' | 'multi';
+
+interface RunSummary {
+  stats: RunStats;
+  level: number;
+}
+
+const DEBRIEF_ENEMIES = [EnemyType.SQUID, EnemyType.CRAB, EnemyType.OCTOPUS] as const;
 
 const SpaceInvaders: React.FC = () => {
   useFeatureLifecycle('game.space-invaders');
@@ -233,6 +297,15 @@ const SpaceInvaders: React.FC = () => {
   // beat (score strictly greater) from a tie or a run that never surpassed it.
   const runStartHighScoreRef = useRef<number>(0);
   const diffRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  // Hit feedback and the per-run tally live outside React: the frame loop
+  // mutates them and only the finished tally is copied into state.
+  const effectsRef = useRef<Effect[]>([]);
+  const formationSnapshotRef = useRef(createFormationSnapshot());
+  const runStatsRef = useRef<RunStats>(createRunStats());
+  const reducedMotionRef = useRef(false);
+  const [runSummary, setRunSummary] = useState<RunSummary | null>(null);
+  // Bumped by "play again" so the frame loop is torn down and started afresh.
+  const [runId, setRunId] = useState(0);
   const [touchActive, setTouchActive] = useState({ left: false, right: false, shoot: false });
 
   // WAI-ARIA radio-group keyboard navigation for the difficulty selector:
@@ -280,6 +353,16 @@ const SpaceInvaders: React.FC = () => {
     if (score !== undefined) updateHighScore(score);
   }, [score, updateHighScore]);
 
+  const resetRunFeedback = useCallback(() => {
+    effectsRef.current.length = 0;
+    runStatsRef.current = createRunStats();
+    setRunSummary(null);
+    reducedMotionRef.current =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }, []);
+
   const beginGame = useCallback((mode: GameMode) => {
     initAudio();
     Sounds.startGame();
@@ -291,12 +374,13 @@ const SpaceInvaders: React.FC = () => {
     lastAppliedNetRef.current = 0;
     appliedUfoKillsRef.current = 0;
     runStartHighScoreRef.current = highScore;
+    resetRunFeedback();
     const newState = createGameState(1, 0, undefined, mode === 'multi' ? 'normal' : difficulty);
     setActiveGame(newState);
     setGameMode(mode);
     setShowStartScreen(false);
     return newState;
-  }, [difficulty, highScore, setActiveGame]);
+  }, [difficulty, highScore, resetRunFeedback, setActiveGame]);
 
   const startSinglePlayer = useCallback(() => {
     beginGame('single');
@@ -333,8 +417,10 @@ const SpaceInvaders: React.FC = () => {
     lastTimeRef.current = 0;
     lastSyncRef.current = 0;
     runStartHighScoreRef.current = highScore;
+    resetRunFeedback();
     setActiveGame(createGameState(1, 0, undefined, difficulty));
-  }, [difficulty, highScore, setActiveGame]);
+    setRunId(id => id + 1);
+  }, [difficulty, highScore, resetRunFeedback, setActiveGame]);
 
   // Toggle pause. Disabled in multiplayer: there is no shared pause protocol,
   // and a locally-frozen sim would silently desync from the teammate.
@@ -353,10 +439,30 @@ const SpaceInvaders: React.FC = () => {
       // Leaving the game screen leaves the room (fire and forget).
       multiplayerRef.current.leaveRoom();
     }
+    resetRunFeedback();
     setActiveGame(null);
     setGameMode('menu');
     setShowStartScreen(true);
-  }, [setActiveGame]);
+  }, [resetRunFeedback, setActiveGame]);
+
+  // The control the pointer last put the focus on (a clicked Pause button
+  // keeps the focus while play goes on). Tab hands the focus back to the
+  // keyboard.
+  const pointerFocusedRef = useRef<unknown>(null);
+  useEffect(() => {
+    const handlePointerDown = (e: PointerEvent) => {
+      pointerFocusedRef.current = controlOf(e.target);
+    };
+    const handleTab = (e: KeyboardEvent) => {
+      if (e.key === 'Tab') pointerFocusedRef.current = null;
+    };
+    window.addEventListener('pointerdown', handlePointerDown, true);
+    window.addEventListener('keydown', handleTab, true);
+    return () => {
+      window.removeEventListener('pointerdown', handlePointerDown, true);
+      window.removeEventListener('keydown', handleTab, true);
+    };
+  }, []);
 
   // Keyboard input
   useEffect(() => {
@@ -370,6 +476,10 @@ const SpaceInvaders: React.FC = () => {
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (isTypingTarget(e.target)) return;
+      // Space / Enter on a control the keyboard focus is on (Tab to "How to
+      // Play", "Pause", a difficulty…) presses that control: don't fire, start
+      // a game or cancel the press.
+      if (isKeyboardFocusedControl(e.target, e.key, pointerFocusedRef.current)) return;
       if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
         inputRef.current.left = true;
         e.preventDefault();
@@ -506,6 +616,8 @@ const SpaceInvaders: React.FC = () => {
       ctx.shadowBlur = 0;
     }
 
+    drawEffects(ctx, effectsRef.current, reducedMotionRef.current);
+
     // Team score (multiplayer)
     if (gameModeRef.current === 'multi' && otherPlayer) {
       ctx.fillStyle = '#fff';
@@ -533,6 +645,9 @@ const SpaceInvaders: React.FC = () => {
     if (state.gameOver) {
       ctx.fillStyle = 'rgba(3, 6, 16, 0.85)';
       ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+      // The run usually ends on a hit: draw that last burst (and any pop-up
+      // still fading) again above the dimming, or it is never seen.
+      drawEffects(ctx, effectsRef.current, reducedMotionRef.current);
       ctx.fillStyle = '#ef4444';
       ctx.font = 'bold 48px Arial';
       ctx.textAlign = 'center';
@@ -597,16 +712,35 @@ const SpaceInvaders: React.FC = () => {
 
       const mp = multiplayerRef.current;
       const isMulti = gameModeRef.current === 'multi';
+      const effects = effectsRef.current;
       // Fresh room data straight from the RTDB subscription (no re-render lag)
       const liveRoom = isMulti ? mp.latestRoomRef.current : null;
       const liveOther = liveRoom
         ? Object.values(liveRoom.players || {}).find(p => p.id !== mp.context.playerId) || null
         : null;
 
+      if (state.gameOver && finishedRef.current) {
+        // The run is over and already wrapped up below: no simulation, sounds
+        // or network writes, only the effects still on screen playing out.
+        const more = stepEffectsTail(effects, deltaTime, reducedMotionRef.current);
+        render(ctx, state, isMulti ? liveOther : null, mp.myColor, mp.otherColor);
+        if (more) animationFrameRef.current = requestAnimationFrame(gameLoop);
+        return;
+      }
+
       if (!state.isPaused) {
         let soundEvents;
+        // Formation indices of the invaders the local player's own bullet
+        // destroyed this frame (they are the ones that scored).
+        let ownKills: readonly number[] = [];
+        const isJoiner = isMulti && !mp.context.isHost;
 
-        if (isMulti && !mp.context.isHost) {
+        // Where things were before this frame, for the hit feedback below.
+        captureFormation(state, formationSnapshotRef.current);
+        const ufoBefore = state.ufo ? { x: state.ufo.x, y: state.ufo.y } : null;
+        const playerXBefore = state.player.x;
+
+        if (isJoiner) {
           // JOINER: apply the host's latest snapshot of the shared entities,
           // then run the local-only frame (own ship/bullets + extrapolation).
           const net = liveRoom?.gameState;
@@ -626,6 +760,7 @@ const SpaceInvaders: React.FC = () => {
 
           // Report locally-resolved hits to the host (level-scoped, idempotent).
           const ev = frame.events;
+          ownKills = ev.kills;
           if (ev.kills.length > 0 || ev.shieldHits.length > 0 || ev.ufoKilled) {
             const pending = pendingEffectsRef.current
               ?? (pendingEffectsRef.current = createPendingLocalEffects(state.level));
@@ -653,6 +788,11 @@ const SpaceInvaders: React.FC = () => {
           // running while either ship is alive.
           const coop = isMulti ? { teammateAlive: isTeammateAlive(liveOther) } : undefined;
           soundEvents = updateGame(state, inputRef.current, deltaTime, Date.now(), coop);
+          // Read before the joiner's report is applied: so far only the local
+          // bullet can have destroyed anything.
+          if (soundEvents.enemyHitType !== null) {
+            ownKills = destroyedSince(formationSnapshotRef.current, state).map(hit => hit.index);
+          }
 
           if (isMulti) {
             // Apply the joiner's reported kills, then publish the snapshot.
@@ -676,6 +816,31 @@ const SpaceInvaders: React.FC = () => {
         if (soundEvents.extraLife) Sounds.levelComplete();
         if (soundEvents.enemyMarch) Sounds.enemyMarch(soundEvents.marchPitch);
 
+        recordFrame(runStatsRef.current, soundEvents, deltaTime);
+
+        stepEffects(effects, deltaTime);
+        spawnKillFeedback(effects, destroyedSince(formationSnapshotRef.current, state), ownKills);
+        if (isJoiner) {
+          // The host's wave-clearing shot never arrives as a destroyed invader.
+          spawnKillFeedback(effects, clearedByHostWaveChange(formationSnapshotRef.current, state), []);
+        }
+        if (soundEvents.ufoHitPoints > 0 && ufoBefore) {
+          const cx = ufoBefore.x + UFO_WIDTH / 2;
+          const cy = ufoBefore.y + UFO_HEIGHT / 2;
+          spawnBurst(effects, cx, cy, UFO_EFFECT_COLOR, 34);
+          spawnPopup(effects, cx, cy, `+${soundEvents.ufoHitPoints}`, UFO_EFFECT_COLOR);
+        }
+        if (soundEvents.playerHit) {
+          spawnBurst(
+            effects,
+            playerXBefore + PLAYER_WIDTH / 2,
+            state.player.y + PLAYER_HEIGHT / 2,
+            mp.myColor,
+            44,
+            PLAYER_BURST_MS
+          );
+        }
+
         if (isMulti) {
           // Publish own ship for the teammate's screen.
           const ownBullet = state.bullets.find(b => !b.isEnemy && !b.remote) ?? null;
@@ -694,9 +859,13 @@ const SpaceInvaders: React.FC = () => {
 
       if (!state.gameOver) {
         animationFrameRef.current = requestAnimationFrame(gameLoop);
-      } else if (!finishedRef.current) {
+        return;
+      }
+      if (!finishedRef.current) {
         finishedRef.current = true;
         setGameState({ ...state });
+        const tally = runStatsRef.current;
+        setRunSummary({ stats: { ...tally, kills: { ...tally.kills } }, level: state.level });
         // Endless waves — every run eventually ends in a loss (same as solo).
         setStats(prev => ({ ...prev, losses: prev.losses + 1 }));
         if (gameModeRef.current === 'multi' && mp.context.isHost) {
@@ -705,16 +874,23 @@ const SpaceInvaders: React.FC = () => {
           mp.endGame(null);
         }
       }
+      // Keep drawing until the last burst and pop-up have faded (see the top
+      // of the loop), then stop for good.
+      if (hasVisibleEffects(effects, reducedMotionRef.current)) {
+        animationFrameRef.current = requestAnimationFrame(gameLoop);
+      }
     };
 
     animationFrameRef.current = requestAnimationFrame(gameLoop);
     return () => {
       if (animationFrameRef.current) cancelAnimationFrame(animationFrameRef.current);
     };
-    // Restart the loop only when a new game begins or we leave the start screen,
+    // Restart the loop only when a new game begins (`runId` covers "play
+    // again", which can arrive while the post-game effects are still playing
+    // or after the loop has stopped) or we leave the start screen,
     // NOT on every score/HUD update — the loop reads live state from refs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [showStartScreen, gameState === null, render]);
+  }, [showStartScreen, gameState === null, runId, render]);
 
   // Touch control handlers
   const setTouch = useCallback((key: 'left' | 'right' | 'shoot', value: boolean) => {
@@ -811,6 +987,7 @@ const SpaceInvaders: React.FC = () => {
 
   // ---------- Game screen ----------
   const isOver = Boolean(gameState?.gameOver);
+  const debriefAccuracy = runSummary ? accuracyPercent(runSummary.stats) : null;
 
   return (
     <div className={styles.page}>
@@ -873,6 +1050,56 @@ const SpaceInvaders: React.FC = () => {
             </>
           )}
         </div>
+
+        {isOver && runSummary && (
+          <section className={styles.debrief} aria-labelledby="space-invaders-debrief-title">
+            <h2 id="space-invaders-debrief-title" className={styles.debriefTitle}>{t.debriefTitle}</h2>
+            <dl className={styles.debriefGrid}>
+              <div className={styles.debriefCell}>
+                <dt>{t.debriefWave}</dt>
+                <dd>{runSummary.level}</dd>
+              </div>
+              <div className={styles.debriefCell}>
+                <dt>{t.debriefTime}</dt>
+                <dd>{formatDuration(runSummary.stats.activeMs)}</dd>
+              </div>
+              <div className={styles.debriefCell}>
+                <dt>{t.debriefShots}</dt>
+                <dd>{runSummary.stats.shots}</dd>
+              </div>
+              <div className={styles.debriefCell}>
+                <dt>{t.debriefAccuracy}</dt>
+                <dd>{debriefAccuracy === null ? t.debriefNoShots : `${debriefAccuracy}%`}</dd>
+              </div>
+              <div className={styles.debriefCell}>
+                <dt>{t.debriefInvaders}</dt>
+                <dd>{totalKills(runSummary.stats)}</dd>
+              </div>
+              <div className={styles.debriefCell}>
+                <dt>{t.debriefUfos}</dt>
+                <dd>
+                  {runSummary.stats.ufos}
+                  {runSummary.stats.ufos > 0 && (
+                    <span className={styles.debriefSub}>{t.debriefBonus(runSummary.stats.ufoPoints)}</span>
+                  )}
+                </dd>
+              </div>
+            </dl>
+            <ul className={styles.debriefKills} aria-label={t.debriefByType}>
+              {DEBRIEF_ENEMIES.map((type) => (
+                <li key={type}>
+                  <span className={styles.enemyDot} style={{ background: ENEMY_CONFIGS[type].color }} />
+                  {t.enemyNames[type]}
+                  <strong>{runSummary.stats.kills[type]}</strong>
+                </li>
+              ))}
+            </ul>
+            <p className={styles.debriefNote}>
+              {t.debriefAccuracyNote}
+              {gameMode === 'multi' ? ` ${t.debriefCoopNote}` : ''}
+            </p>
+          </section>
+        )}
 
         {/* On-screen touch controls */}
         {!isOver && (

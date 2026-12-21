@@ -6,7 +6,9 @@ import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { htmlWrappedMarkdownToMarkdown, isHtmlContent } from '@/lib/markdownHtml';
 import { sanitizeRichHtml } from '@/lib/sanitizeHtml';
+import { safeRedirectPath } from '@/lib/safeRedirect';
 import MermaidDiagram from './MermaidDiagram';
+import styles from './rich-content-renderer.module.css';
 
 interface RichContentRendererProps {
   content: string;
@@ -18,8 +20,45 @@ const SAFE_IMAGE_PROTOCOLS = new Set(['http:', 'https:']);
 
 type HtmlRenderState = { mode: 'html' | 'markdown'; content: string };
 
-function isSafeRelativeUrl(url: string): boolean {
-  return url.startsWith('/') && !url.startsWith('//');
+function wrapHtmlTables(content: string): string {
+  if (typeof document === 'undefined') return content;
+
+  const container = document.createElement('div');
+  container.innerHTML = content;
+
+  // Images embedded in the article body are always below the title and cover.
+  // Keep them off the critical loading path, including legacy HTML-authored
+  // posts that bypass ReactMarkdown's component mapping.
+  container.querySelectorAll('img').forEach((image) => {
+    image.setAttribute('loading', 'lazy');
+    image.setAttribute('decoding', 'async');
+  });
+
+  container.querySelectorAll('table').forEach((table) => {
+    if (table.parentElement?.hasAttribute('data-rich-table-scroll')) return;
+
+    const wrapper = document.createElement('div');
+    wrapper.className = styles.tableScroll;
+    wrapper.dataset.richTableScroll = '';
+    wrapper.tabIndex = 0;
+    wrapper.setAttribute('role', 'region');
+    wrapper.setAttribute('aria-label', 'Scrollable table');
+    table.classList.add(styles.table);
+    table.before(wrapper);
+    wrapper.appendChild(table);
+  });
+
+  return container.innerHTML;
+}
+
+/**
+ * A root-relative path that the browser resolves on this site. A plain
+ * `startsWith('/')` check also passes `/\evil.example` (the URL parser reads
+ * `\` as `/`) and `/.//evil.example`, which lead off-site or to a
+ * protocol-relative path.
+ */
+export function isSafeRelativeUrl(url: string): boolean {
+  return safeRedirectPath(url, '') !== '';
 }
 
 function isSafeMarkdownUrl(
@@ -32,7 +71,9 @@ function isSafeMarkdownUrl(
   if (allowAnchor && trimmed.startsWith('#')) return true;
   if (isSafeRelativeUrl(trimmed)) return true;
   if (!/^[a-z][a-z0-9+.-]*:/i.test(trimmed)) {
-    return allowRelative && !trimmed.startsWith('//');
+    // A path-relative link (`other-post`) is fine; anything starting with a
+    // slash or backslash that failed the check above is not.
+    return allowRelative && !/^[/\\]/.test(trimmed);
   }
 
   try {
@@ -42,7 +83,31 @@ function isSafeMarkdownUrl(
   }
 }
 
+type MarkdownNode = { type: string; tagName?: string; value?: string; children?: MarkdownNode[] };
+
+/** Whether a Markdown node is an image or contains one (for example a linked image). */
+function containsImage(node: MarkdownNode): boolean {
+  if (node.type === 'element' && node.tagName === 'img') return true;
+  return (node.children ?? []).some(containsImage);
+}
+
 const components: Components = {
+  // Markdown wraps every image in a paragraph, and an image renders as a
+  // <figure>, which HTML does not allow inside a <p>: the browser closes the
+  // paragraph early, so the page it builds from the server HTML no longer
+  // matches what React renders, and hydration fails (#418). A paragraph that
+  // holds only images is therefore dropped, and one that mixes an image with
+  // text or a link becomes a <div>.
+  p: ({ node, children }) => {
+    const kids = (node?.children ?? []) as MarkdownNode[];
+    if (!kids.some(containsImage)) return <p>{children}</p>;
+
+    const onlyImages = kids.every((child) => (
+      (child.type === 'element' && child.tagName === 'img')
+      || (child.type === 'text' && (child.value ?? '').trim() === '')
+    ));
+    return onlyImages ? <>{children}</> : <div className={styles.paragraph}>{children}</div>;
+  },
   a: ({ href, children, ...props }) => {
     if (!href || !isSafeMarkdownUrl(href, SAFE_LINK_PROTOCOLS, {
       allowAnchor: true,
@@ -78,6 +143,8 @@ const components: Components = {
         <img
           src={src}
           alt={alt ?? ''}
+          loading="lazy"
+          decoding="async"
           style={{
             display: 'block',
             width: '100%',
@@ -144,8 +211,14 @@ const components: Components = {
     );
   },
   table: ({ children }) => (
-    <div style={{ overflowX: 'auto', margin: '20px 0' }}>
-      <table style={{ width: '100%', borderCollapse: 'collapse' }}>{children}</table>
+    <div
+      className={styles.tableScroll}
+      data-rich-table-scroll=""
+      tabIndex={0}
+      role="region"
+      aria-label="Scrollable table"
+    >
+      <table className={styles.table}>{children}</table>
     </div>
   ),
   th: ({ children }) => (
@@ -175,7 +248,7 @@ export default function RichContentRenderer({ content, className }: RichContentR
       return;
     }
 
-    const sanitizedHtml = sanitizeRichHtml(content);
+    const sanitizedHtml = wrapHtmlTables(sanitizeRichHtml(content));
     const markdownContent = htmlWrappedMarkdownToMarkdown(sanitizedHtml);
     setHtmlRenderState(markdownContent
       ? { mode: 'markdown', content: markdownContent }

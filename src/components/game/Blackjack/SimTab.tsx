@@ -2,226 +2,218 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useGameLanguage } from '../contexts/GameLanguageContext';
-import { getBlackjackStrings, fmt } from './i18n';
-import { EdgeBars, MultiTrajectoryChart } from './charts';
-import { SimSummary, StrategyName, runBlackjackSimAsync } from './engine';
-import styles from './blackjack.module.css';
+import { CountChart, EdgeChart } from './charts';
+import { getStrings } from './i18n';
+import {
+  STRATEGY_COLORS,
+  STRATEGY_IDS,
+  exactEdge,
+  simulateCounting,
+  simulateStrategies,
+  type CountingResult,
+  type StrategiesResult,
+} from './sim';
+import styles from './Blackjack.module.css';
+import selectStyles from '../common/select.module.css';
+import { ScrollArea } from '../common/ScrollArea';
 
-const LIMITS = {
-  hands: { min: 100, max: 200_000 },
-  startingBankroll: { min: 100, max: 100_000 },
-  baseBet: { min: 1, max: 10_000 },
-};
-const DEFAULTS = { hands: 20_000, startingBankroll: 1000, baseBet: 1 };
-
-const STRAT_ORDER: { name: StrategyName; color: string }[] = [
-  { name: 'basic', color: '#4ade80' },
-  { name: 'mimic-dealer', color: '#fbbf24' },
-  { name: 'always-stand', color: '#f87171' },
-];
-
-const clamp = (v: number, min: number, max: number) =>
-  Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : min;
+export const ROUND_OPTIONS = [10_000, 100_000, 1_000_000] as const;
+export const COUNT_ROUND_OPTIONS = [100_000, 1_000_000] as const;
 
 export const SimTab = () => {
   const { language } = useGameLanguage();
-  const s = getBlackjackStrings(language);
+  const t = getStrings(language);
+  const locale = language === 'ja' ? 'ja-JP' : 'en-US';
+  const fmt = (n: number) => n.toLocaleString(locale);
+  const pct = (v: number, digits = 2) => `${(v * 100).toFixed(digits)}%`;
 
-  const stratLabel = (name: StrategyName) =>
-    name === 'basic' ? s.sim.strategyLabels.basic
-      : name === 'mimic-dealer' ? s.sim.strategyLabels.mimic
-        : s.sim.strategyLabels.stand;
-  const stratColor = (name: StrategyName) => STRAT_ORDER.find((x) => x.name === name)?.color ?? '#94a3b8';
+  const controller = useRef<AbortController | null>(null);
+  const countController = useRef<AbortController | null>(null);
+  useEffect(
+    () => () => {
+      controller.current?.abort();
+      countController.current?.abort();
+    },
+    [],
+  );
 
-  const [hands, setHands] = useState(DEFAULTS.hands);
-  const [startingBankroll, setStartingBankroll] = useState(DEFAULTS.startingBankroll);
-  const [baseBet, setBaseBet] = useState(DEFAULTS.baseBet);
-  const [running, setRunning] = useState(false);
-  const [progress, setProgress] = useState<{ done: number; total: number; strategyIdx: number } | null>(null);
-  const [results, setResults] = useState<SimSummary[]>([]);
-
-  const runningRef = useRef(false);
-  const abortRef = useRef<AbortController | null>(null);
-  const mountedRef = useRef(true);
-
-  useEffect(() => () => {
-    mountedRef.current = false;
-    abortRef.current?.abort();
-  }, []);
+  const [rounds, setRounds] = useState<number>(ROUND_OPTIONS[1]);
+  const [result, setResult] = useState<StrategiesResult | null>(null);
+  const [resultRounds, setResultRounds] = useState(0);
+  const [progress, setProgress] = useState<number | null>(null);
 
   const run = async () => {
-    if (runningRef.current) return;
-    runningRef.current = true;
-    setRunning(true);
-    setResults([]);
-    const safeHands = clamp(hands, LIMITS.hands.min, LIMITS.hands.max);
-    const safeStart = clamp(startingBankroll, LIMITS.startingBankroll.min, LIMITS.startingBankroll.max);
-    const safeBet = clamp(baseBet, LIMITS.baseBet.min, LIMITS.baseBet.max);
-    const controller = new AbortController();
-    abortRef.current = controller;
-    const summaries: SimSummary[] = [];
+    controller.current?.abort();
+    const c = new AbortController();
+    controller.current = c;
+    setProgress(0);
+    let res: StrategiesResult | null = null;
     try {
-      for (let i = 0; i < STRAT_ORDER.length; i++) {
-        setProgress({ done: 0, total: safeHands, strategyIdx: i });
-        const summary = await runBlackjackSimAsync(STRAT_ORDER[i].name, safeHands, {
-          signal: controller.signal,
-          onProgress: (done, total) => {
-            if (mountedRef.current) setProgress({ done, total, strategyIdx: i });
-          },
-          startingBankroll: safeStart,
-          baseBet: safeBet,
-        });
-        if (!mountedRef.current || controller.signal.aborted || !summary) return;
-        summaries.push(summary);
-        if (mountedRef.current) setResults([...summaries]);
-      }
+      res = await simulateStrategies(rounds, { signal: c.signal, onProgress: (d, total) => setProgress(Math.round((d / total) * 100)) });
     } finally {
-      if (mountedRef.current) {
-        setRunning(false);
-        setProgress(null);
-      }
-      runningRef.current = false;
-      abortRef.current = null;
+      // A failed run must not leave the button stuck on "Running…" (a newer run owns it otherwise).
+      if (!res && controller.current === c) setProgress(null);
     }
+    if (c.signal.aborted || !res) return;
+    setResult(res);
+    setResultRounds(rounds);
+    setProgress(null);
   };
 
-  const runLabel = running && progress
-    ? fmt(s.sim.running, {
-        strategy: stratLabel(STRAT_ORDER[progress.strategyIdx].name),
-        done: progress.done.toLocaleString(),
-        total: progress.total.toLocaleString(),
-      })
-    : s.sim.runButton;
-
-  const progressPct = progress ? (progress.done / progress.total) * 100 : 0;
+  const [countRounds, setCountRounds] = useState<number>(COUNT_ROUND_OPTIONS[0]);
+  const [counting, setCounting] = useState<CountingResult | null>(null);
+  const [countProgress, setCountProgress] = useState<number | null>(null);
+  const runCounting = async () => {
+    countController.current?.abort();
+    const c = new AbortController();
+    countController.current = c;
+    setCountProgress(0);
+    let res: CountingResult | null = null;
+    try {
+      res = await simulateCounting(countRounds, { signal: c.signal, onProgress: (d, total) => setCountProgress(Math.round((d / total) * 100)) });
+    } finally {
+      if (!res && countController.current === c) setCountProgress(null);
+    }
+    if (c.signal.aborted || !res) return;
+    setCounting(res);
+    setCountProgress(null);
+  };
+  const signedNum = (v: number, digits = 2) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(digits)}`;
+  const signedPct = (v: number, digits = 2) => `${signedNum(v * 100, digits)}%`;
 
   return (
-    <div className={styles.felt}>
-      <div className={styles.controls}>
-        <NumField label={s.sim.handsPerStrategy} value={hands} {...LIMITS.hands} onChange={setHands} />
-        <NumField label={s.sim.startingBankroll} value={startingBankroll} {...LIMITS.startingBankroll} onChange={setStartingBankroll} />
-        <NumField label={s.sim.betPerHand} value={baseBet} {...LIMITS.baseBet} onChange={setBaseBet} />
-      </div>
-
-      <div className={styles.runRow}>
-        <button className={styles.runBtn} onClick={run} disabled={running}>{runLabel}</button>
-        <span className={styles.runNote}>{s.sim.runNote}</span>
-      </div>
-
-      {running && (
-        <div className={styles.progressTrack} aria-hidden>
-          <div className={styles.progressFill} style={{ width: `${progressPct}%` }} />
+    <div className={styles.oddsLayout}>
+      <section className={styles.panel} aria-labelledby="bj-sim-title">
+        <h2 id="bj-sim-title" className={styles.blockTitle}>
+          {t.simTitle}
+        </h2>
+        <p className={styles.note}>{t.simIntro}</p>
+        <div className={styles.formRow}>
+          <label className={styles.field}>
+            <span className={styles.fieldLabel}>{t.roundsLabel}</span>
+            <select className={`${styles.input} ${selectStyles.select}`} value={rounds} onChange={(e) => setRounds(Number(e.target.value))} disabled={progress !== null}>
+              {ROUND_OPTIONS.map((n) => (
+                <option key={n} value={n}>
+                  {fmt(n)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button type="button" className={`${styles.btn} ${styles.btnRun}`} onClick={run} disabled={progress !== null}>
+            {progress !== null ? t.running(progress) : t.run}
+          </button>
         </div>
-      )}
+        {result && (
+          <>
+            <EdgeChart
+              xLabel={t.roundsLabel}
+              series={STRATEGY_IDS.map((id) => ({
+                id,
+                color: STRATEGY_COLORS[id],
+                label: t.strategyName[id],
+                theory: exactEdge(id),
+                points: result[id].points,
+              }))}
+            />
+            <ScrollArea className={styles.tableWrap}>
+              <table className={`${styles.oddsTable} ${styles.simTable}`} data-testid="bj-sim-table">
+                <thead>
+                  <tr>
+                    <th>{t.colStrategy}</th>
+                    <th className={styles.num}>{t.colExact}</th>
+                    <th className={styles.num}>{t.colSimulated(fmt(resultRounds))}</th>
+                    <th className={styles.num}>{t.colWinPushLose}</th>
+                    <th className={styles.num}>{t.colBusts}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {STRATEGY_IDS.map((id) => {
+                    const s = result[id];
+                    const n = resultRounds;
+                    return (
+                      <tr key={id} data-strategy={id}>
+                        <td>
+                          <span className={styles.swatch} style={{ background: STRATEGY_COLORS[id] }} /> {t.strategyName[id]}
+                        </td>
+                        <td className={styles.num}>{pct(exactEdge(id), 3)}</td>
+                        <td className={styles.num}>
+                          {pct(s.edge, 3)} <small className={styles.muted}>± {pct(1.96 * s.se, 2)}</small>
+                        </td>
+                        <td className={styles.num}>
+                          {pct(s.wins / n, 1)} / {pct(s.pushes / n, 1)} / {pct(s.losses / n, 1)}
+                        </td>
+                        <td className={styles.num}>{pct(s.busts / n, 1)}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </ScrollArea>
+            <p className={styles.note}>{t.simNote}</p>
+          </>
+        )}
+      </section>
 
-      {results.length > 0 ? (
-        <Results
-          results={results}
-          startingBankroll={startingBankroll}
-          s={s}
-          stratLabel={stratLabel}
-          stratColor={stratColor}
-        />
-      ) : (
-        <Intro s={s} />
-      )}
+      <section className={styles.panel} aria-labelledby="bj-count-title">
+        <h2 id="bj-count-title" className={styles.blockTitle}>
+          {t.countingTitle}
+        </h2>
+        <p className={styles.note}>{t.countingIntro}</p>
+        <div className={styles.formRow}>
+          <label className={styles.field}>
+            <span className={styles.fieldLabel}>{t.roundsLabel}</span>
+            <select className={`${styles.input} ${selectStyles.select}`} value={countRounds} onChange={(e) => setCountRounds(Number(e.target.value))} disabled={countProgress !== null}>
+              {COUNT_ROUND_OPTIONS.map((n) => (
+                <option key={n} value={n}>
+                  {fmt(n)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button type="button" className={`${styles.btn} ${styles.btnRun}`} onClick={runCounting} disabled={countProgress !== null}>
+            {countProgress !== null ? t.running(countProgress) : t.run}
+          </button>
+        </div>
+        {counting && (
+          <>
+            <CountChart
+              xLabel={t.countChartAxis}
+              bars={counting.buckets.map((b) => ({ tc: b.tc, edge: -b.edge, range: 1.96 * b.se, share: b.rounds / counting.rounds }))}
+            />
+            <ScrollArea className={styles.tableWrap}>
+              <table className={`${styles.oddsTable} ${styles.simTable}`} data-testid="bj-count-table">
+                <thead>
+                  <tr>
+                    <th>{t.colStrategy}</th>
+                    <th className={styles.num}>{t.colAverageBet}</th>
+                    <th className={styles.num}>{t.colPlayerEdge}</th>
+                    <th className={styles.num}>{t.colPer100}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr data-bet="flat">
+                    <td>{t.flatBet}</td>
+                    <td className={styles.num}>1.00</td>
+                    <td className={styles.num}>
+                      {signedPct(-counting.flat.edge)} <small className={styles.muted}>± {pct(1.96 * counting.flat.se)}</small>
+                    </td>
+                    <td className={styles.num}>{signedNum(-counting.flat.edge * 100)}</td>
+                  </tr>
+                  <tr data-bet="spread" data-positive={counting.spread.edge < 0 ? 'true' : undefined}>
+                    <td>{t.spreadBet}</td>
+                    <td className={styles.num}>{counting.spread.averageBet.toFixed(2)}</td>
+                    <td className={styles.num}>
+                      {signedPct(-counting.spread.edge)} <small className={styles.muted}>± {pct(1.96 * counting.spread.se)}</small>
+                    </td>
+                    <td className={styles.num}>{signedNum(counting.spread.per100)}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </ScrollArea>
+            <p className={styles.note}>{t.countingNote}</p>
+          </>
+        )}
+      </section>
     </div>
   );
 };
-
-const Intro = ({ s }: { s: ReturnType<typeof getBlackjackStrings> }) => (
-  <div className={styles.introCard}>
-    <strong>{s.sim.introTitle}</strong> {s.sim.introBody}
-    <ul>
-      <li><strong style={{ color: '#4ade80' }}>{s.sim.strategyLabels.basic}</strong>: {s.sim.introBasic}</li>
-      <li><strong style={{ color: '#fbbf24' }}>{s.sim.strategyLabels.mimic}</strong>: {s.sim.introMimic}</li>
-      <li><strong style={{ color: '#f87171' }}>{s.sim.strategyLabels.stand}</strong>: {s.sim.introStand}</li>
-    </ul>
-    {s.sim.introFooter}
-  </div>
-);
-
-const Results = ({
-  results, startingBankroll, s, stratLabel, stratColor,
-}: {
-  results: SimSummary[];
-  startingBankroll: number;
-  s: ReturnType<typeof getBlackjackStrings>;
-  stratLabel: (n: StrategyName) => string;
-  stratColor: (n: StrategyName) => string;
-}) => (
-  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-    <div className={styles.simSection}>
-      <h3>{s.sim.edgeTitle}</h3>
-      <EdgeBars results={results} stratLabel={stratLabel} stratColor={stratColor} s={s} />
-      <p className={styles.noteText}>{s.sim.edgeNote}</p>
-    </div>
-
-    <div className={styles.simSection}>
-      <h4>{s.sim.trajectoryTitle}</h4>
-      <MultiTrajectoryChart
-        series={results.map((r) => ({
-          label: stratLabel(r.strategy),
-          color: stratColor(r.strategy),
-          values: r.trajectory,
-          x: r.trajectoryX,
-        }))}
-        baseline={startingBankroll}
-        baselineLabel={s.sim.baselineLabel}
-        handsAxis={s.sim.handsAxis}
-        ariaLabel={s.sim.trajectoryAria}
-      />
-    </div>
-
-    <div className={styles.simSection}>
-      <h4>{s.sim.detailsTitle}</h4>
-      <div className={styles.tableScroll}>
-        <table className={styles.table}>
-          <thead>
-            <tr>
-              <th>{s.sim.table.strategy}</th>
-              <th style={{ textAlign: 'right' }}>{s.sim.table.winRate}</th>
-              <th style={{ textAlign: 'right' }}>BJ</th>
-              <th style={{ textAlign: 'right' }}>RTP</th>
-              <th style={{ textAlign: 'right' }}>{s.sim.table.edge}</th>
-              <th style={{ textAlign: 'right' }}>{s.sim.table.totalNet}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {results.map((r) => {
-              const decided = r.winCount + r.loseCount; // exclude pushes from win %
-              const wr = decided === 0 ? 0 : (r.winCount / decided) * 100;
-              return (
-                <tr key={r.strategy}>
-                  <td style={{ color: stratColor(r.strategy), fontWeight: 700 }}>{stratLabel(r.strategy)}</td>
-                  <td style={{ textAlign: 'right' }}>{wr.toFixed(1)}%</td>
-                  <td style={{ textAlign: 'right' }}>{r.blackjackCount}</td>
-                  <td style={{ textAlign: 'right' }}>{(r.rtp * 100).toFixed(2)}%</td>
-                  <td style={{ textAlign: 'right', color: r.edge > 0 ? '#f87171' : '#4ade80' }}>{(r.edge * 100).toFixed(2)}%</td>
-                  <td style={{ textAlign: 'right', color: r.totalNet >= 0 ? '#4ade80' : '#f87171' }}>{r.totalNet >= 0 ? '+' : ''}{r.totalNet.toFixed(0)}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  </div>
-);
-
-const NumField = ({ label, value, min, max, onChange }: { label: string; value: number; min: number; max: number; onChange: (v: number) => void }) => (
-  <label className={styles.field}>
-    <span className={styles.fieldLabel}>{label}</span>
-    <input
-      className={styles.fieldInput}
-      type="number"
-      value={value}
-      min={min}
-      max={max}
-      onChange={(e) => {
-        const v = Number(e.target.value);
-        if (Number.isFinite(v)) onChange(v);
-      }}
-    />
-  </label>
-);

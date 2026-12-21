@@ -32,6 +32,10 @@ function shouldDisableSmoothScroll(event: MouseEvent) {
 
 export function RouteScrollBehaviorFix() {
   const pathname = usePathname();
+  // The page the browser opened is not a route change. Its scroll belongs to the browser and the reader: a reload
+  // restores it, and on a slow phone the reader scrolls and presses before hydration. React finishes hydrating on that
+  // press, so scrolling here would move the page between press and release, and the tap would be lost.
+  const shownPathnameRef = useRef(pathname);
   const originalStyleRef = useRef<string | null>(null);
   const restoreFrameRef = useRef<number | null>(null);
   const restoreTimeoutRef = useRef<number | null>(null);
@@ -104,7 +108,14 @@ export function RouteScrollBehaviorFix() {
     };
   }, [disableSmoothScroll, restoreAfterNavigationSettles, restoreSmoothScroll, pathname]);
 
+  // Pending frames and timers are cancelled by the next navigation (disableSmoothScroll) or here, on unmount. Not in the
+  // layout effect's cleanup: a run that skips the scroll would otherwise leave smooth scrolling switched off.
+  useEffect(() => cancelRestore, [cancelRestore]);
+
   useLayoutEffect(() => {
+    if (shownPathnameRef.current === pathname) return;
+    shownPathnameRef.current = pathname;
+
     const isPopNavigation = popNavigationRef.current;
     popNavigationRef.current = false;
 
@@ -119,9 +130,7 @@ export function RouteScrollBehaviorFix() {
     } else {
       restoreAfterNavigationSettles();
     }
-
-    return cancelRestore;
-  }, [pathname, disableSmoothScroll, scrollToRouteTop, restoreAfterNavigationSettles, cancelRestore]);
+  }, [pathname, disableSmoothScroll, scrollToRouteTop, restoreAfterNavigationSettles]);
 
   return null;
 }

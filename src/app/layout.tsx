@@ -11,6 +11,7 @@ import { RouteScrollBehaviorFix } from "@/components/RouteScrollBehaviorFix";
 import { GameToolbarProvider } from "@/contexts/GameToolbarContext";
 import GlobalErrorBoundary from "@/components/GlobalErrorBoundary";
 import PageViewLogger from "@/components/PageViewLogger";
+import VercelAnalytics from "@/components/VercelAnalytics";
 import {
   BAY_AREA_AI_PROFILE_URL,
   BAY_AREA_AI_URL,
@@ -33,12 +34,24 @@ const geistSans = Geist({
   subsets: ['latin'],
   variable: '--font-geist-sans',
   display: 'swap',
+  // Text paints in the fallback until Geist arrives, then swaps. next/font's own fallback is Arial at one size
+  // (104.76%), which matches Geist's width only at weight 500; regular text ran 2.5% wider and wrapped onto
+  // extra lines (the medal center's lead paragraph: 3 lines, then 2, moving the page by 24 px). The
+  // "Geist Metric Fallback" faces in globals.css match Geist's width weight by weight for the Latin text
+  // Geist covers; "Geist Fallback" there is next/font's face, unchanged, for every other character.
+  adjustFontFallback: false,
+  fallback: ["'Geist Metric Fallback'", "'Geist Fallback'"],
 });
 
+// Not preloaded: little text uses this face (the blog list's post numbers, `font-mono` on a few tools pages,
+// share dialogs and lobbies, the CS lab), yet the preload made every page download its 23 KB alongside the
+// render-blocking CSS. A page that uses it still loads it as soon as that text is laid out, and `swap` with the
+// size-adjusted fallback keeps the text visible and in place meanwhile.
 const geistMono = Geist_Mono({
   subsets: ['latin'],
   variable: '--font-geist-mono',
   display: 'swap',
+  preload: false,
 });
 
 const SITE_NAME = 'Yudai Yaguchi';
@@ -69,12 +82,12 @@ export const metadata: Metadata = {
   ],
   authors: [{ name: SITE_NAME, url: SITE_URL }],
   creator: SITE_NAME,
+  // No hreflang here on purpose: the home page serves both languages from
+  // the same URL (cookie/Accept-Language), so there is no per-language URL
+  // to point at. Declaring en + ja alternates that both resolve to "/"
+  // told crawlers nothing and looked like a misconfiguration.
   alternates: {
     canonical: '/',
-    languages: {
-      'en-US': '/',
-      'ja-JP': '/',
-    },
     types: {
       'application/rss+xml': '/rss.xml',
     },
@@ -157,6 +170,7 @@ export default async function RootLayout({
   // "シニアフィンテックエンジニア" after hydration — React #418.
   const cookieStore = await cookies();
   const cookieLang = cookieStore.get('i18nextLng')?.value;
+  const hasSessionCookie = cookieStore.has('__session');
   const hdrs = await headers();
   const acceptLanguage = hdrs.get('accept-language') ?? '';
   const preferredLanguage = acceptLanguage.split(',')[0]?.trim().toLowerCase();
@@ -165,9 +179,6 @@ export default async function RootLayout({
 
   return (
     <html lang={initialLang} suppressHydrationWarning>
-      <head>
-        <link rel="preconnect" href="https://fonts.gstatic.com" />
-      </head>
       <body className={`${geistSans.variable} ${geistMono.variable}`} suppressHydrationWarning>
         {/* In <body>, not <head>: streaming re-parents <head> scripts and
             emitted this block twice, producing duplicate Person/Organization
@@ -183,8 +194,9 @@ export default async function RootLayout({
           <Suspense fallback={null}>
             <PageViewLogger />
           </Suspense>
+          <VercelAnalytics />
           <I18nProvider initialLang={initialLang}>
-            <AuthProvider>
+            <AuthProvider hasSessionCookie={hasSessionCookie}>
               <GameToolbarProvider>
                 <GlobalToolbar />
                 {children}

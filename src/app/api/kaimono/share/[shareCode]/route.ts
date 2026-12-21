@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getFirestore } from '@/lib/firebase-admin';
 import { KAIMONO_LISTS_COLLECTION } from '../../../constants';
 import type { ShoppingList } from '@/types/kaimono';
+import { checkShareAccess, passcodePromptBody } from '@/app/api/_lib/shareAccess';
 
 import { withActivityLog } from '@/app/api/_lib/withActivityLog';
 interface RouteParams {
@@ -29,6 +30,13 @@ export const GET = withActivityLog('next_api.kaimono.share.shareCode.GET', async
 
     const doc = snapshot.docs[0];
     const data = doc.data();
+
+    // A protected list without access only reveals what the passcode
+    // prompt needs; the list page then asks for the passcode.
+    const access = await checkShareAccess(request, { id: doc.id, data });
+    if (!access.ok) {
+      return NextResponse.json(passcodePromptBody(doc.id, data));
+    }
 
     const list: ShoppingList = {
       id: doc.id,

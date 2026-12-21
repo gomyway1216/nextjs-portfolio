@@ -8,9 +8,12 @@ SelectTrigger,
 SelectValue,
 } from '@/components/ui/select';
 import { useArticleCounts, useStudyArticles, useStudyCategories, useStudyProgress } from '@/hooks/useStudy';
+import { getStudyArticleDateRange } from '@/lib/studyArticleDateRange';
+import { getArticle } from '@/services/studyService';
 import { useAuth } from '@/providers/AuthProvider';
 import { QuizDifficulty } from '@/types/study';
 import {
+ArrowUpDown,
 BarChart3,
 BookMarked,
 BookOpen,
@@ -51,7 +54,8 @@ function useDebounce<T>(value: T, delay: number): T {
 
 export default function StudyListPage() {
   const { t } = useTranslation();
-  const { currentUser } = useAuth();
+  const { currentUser, loading: authLoading, resolving } = useAuth();
+  const authPending = authLoading || resolving;
   const isAuthenticated = !!currentUser;
   const { categories, loading: categoriesLoading } = useStudyCategories();
   const { progress } = useStudyProgress(isAuthenticated);
@@ -61,19 +65,27 @@ export default function StudyListPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedDifficulty, setSelectedDifficulty] = useState<string>('');
   const [selectedLanguage, setSelectedLanguage] = useState<string>('');
+  const [selectedDate, setSelectedDate] = useState('');
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
   const [showFilters, setShowFilters] = useState(false);
   const [showMobileSidebar, setShowMobileSidebar] = useState(false);
   const [statusFilter, setStatusFilter] = useState<'all' | 'unread' | 'read'>('all');
 
   // Debounce search to avoid too many API calls
   const debouncedSearch = useDebounce(searchQuery, 300);
+  const selectedDateRange = getStudyArticleDateRange(selectedDate);
 
   // Fetch articles with all filters including read status (backend filtering)
-  const { articles, loading, hasMore, loadMore, isArticleRead } = useStudyArticles({
+  const { articles, loading, error, fetchArticles, hasMore, loadMore, isArticleRead } = useStudyArticles({
+    enabled: !authPending,
     categoryId: selectedCategory || undefined,
     language: selectedLanguage || undefined,
     search: debouncedSearch || undefined,
     difficulty: selectedDifficulty || undefined,
+    fromDate: selectedDateRange.fromDate,
+    toDate: selectedDateRange.toDate,
+    orderBy: 'createdAt',
+    orderDir: sortDirection,
     readStatus: isAuthenticated ? statusFilter : undefined,
     userId: currentUser?.uid,
   });
@@ -246,6 +258,7 @@ export default function StudyListPage() {
             {t('study.hub.sidebar.learningHub')}
           </h3>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <Link href="/study/learning" onClick={() => setShowMobileSidebar(false)} style={{ color: 'var(--foreground)', padding: '10px 12px', fontSize: '14px', textDecoration: 'underline' }}>Learning Library · 学びのライブラリ</Link>
             <Link
               href="/study/learning/review"
               onClick={() => setShowMobileSidebar(false)}
@@ -391,7 +404,7 @@ export default function StudyListPage() {
   // Empty-state copy by current status filter (and, for the default
   // view, whether any filter/search is active). Pulled out of the JSX so
   // the nested ternaries don't live inside the markup.
-  const hasActiveFilters = !!(searchQuery || selectedCategory || selectedDifficulty || selectedLanguage);
+  const hasActiveFilters = !!(searchQuery || selectedCategory || selectedDifficulty || selectedLanguage || selectedDate);
   const emptyState =
     statusFilter === 'unread'
       ? { title: t('study.hub.emptyState.allCaughtUp'), text: t('study.hub.emptyState.allCaughtUpText') }
@@ -617,6 +630,24 @@ export default function StudyListPage() {
               )}
             </div>
 
+            {/* Creation Date Sort */}
+            <Select
+              value={sortDirection}
+              onValueChange={(value) => setSortDirection(value === 'asc' ? 'asc' : 'desc')}
+            >
+              <SelectTrigger
+                aria-label={t('study.hub.sort.label')}
+                style={{ height: '42px', minWidth: '156px', backgroundColor: 'var(--card)' }}
+              >
+                <ArrowUpDown size={16} />
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="desc">{t('study.hub.sort.newestFirst')}</SelectItem>
+                <SelectItem value="asc">{t('study.hub.sort.oldestFirst')}</SelectItem>
+              </SelectContent>
+            </Select>
+
             {/* Filter Toggle */}
             <button
               onClick={() => setShowFilters(!showFilters)}
@@ -717,6 +748,32 @@ export default function StudyListPage() {
                 </Select>
               </div>
 
+              {/* Date Filter */}
+              <div style={{ flex: 1, minWidth: '170px' }}>
+                <label
+                  htmlFor="study-article-date"
+                  style={{ display: 'block', color: 'var(--muted-foreground)', fontSize: '12px', marginBottom: '6px', fontWeight: '500' }}
+                >
+                  {t('study.hub.filters.date')}
+                </label>
+                <input
+                  id="study-article-date"
+                  type="date"
+                  value={selectedDate}
+                  onChange={(event) => setSelectedDate(event.target.value)}
+                  style={{
+                    width: '100%',
+                    height: '40px',
+                    padding: '0 12px',
+                    borderRadius: '6px',
+                    border: '1px solid var(--border)',
+                    backgroundColor: 'var(--background)',
+                    color: 'var(--foreground)',
+                    fontSize: '14px',
+                  }}
+                />
+              </div>
+
               {/* Clear Filters */}
               <div style={{ display: 'flex', alignItems: 'flex-end' }}>
                 <button
@@ -724,7 +781,9 @@ export default function StudyListPage() {
                     setSelectedCategory('');
                     setSelectedDifficulty('');
                     setSelectedLanguage('');
+                    setSelectedDate('');
                     setSearchQuery('');
+                    setSortDirection('desc');
                   }}
                   style={{
                     padding: '8px 16px',
@@ -854,9 +913,16 @@ export default function StudyListPage() {
         )}
 
         {/* Articles Grid */}
-        {loading && articles.length === 0 ? (
-          <div style={{ display: 'flex', justifyContent: 'center', padding: '64px' }}>
+        {authPending || (loading && articles.length === 0) ? (
+          <div role="status" aria-label={t('study.hub.articlesLoading')} style={{ display: 'flex', justifyContent: 'center', padding: '64px' }}>
             <Loader2 size={32} color="#0f766e" style={{ animation: 'spin 1s linear infinite' }} />
+          </div>
+        ) : error && articles.length === 0 ? (
+          <div role="alert" style={{ backgroundColor: 'var(--muted)', borderRadius: '8px', padding: '32px 24px', textAlign: 'center' }}>
+            <p style={{ color: 'var(--foreground)', marginBottom: '16px' }}>{t('study.hub.articlesError')}</p>
+            <button type="button" disabled={loading} onClick={() => void fetchArticles()} style={{ color: 'var(--foreground)', textDecoration: 'underline' }}>
+              {t('study.hub.retryArticles')}
+            </button>
           </div>
         ) : articles.length === 0 ? (
           <div style={{
@@ -888,6 +954,14 @@ export default function StudyListPage() {
                   <Link
                     key={article.id}
                     href={`/study/articles/${article.id}`}
+                    onClick={(event) => {
+                      // Start the body request alongside Next's route transition.
+                      // Only actual same-tab visits count as article reads.
+                      if (!event.defaultPrevented && event.button === 0 &&
+                          !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+                        void getArticle(article.id).catch(() => undefined);
+                      }
+                    }}
                     style={{ textDecoration: 'none' }}
                   >
                     <div style={{
@@ -1033,6 +1107,11 @@ export default function StudyListPage() {
             </div>
 
             {/* Load More */}
+            {error && (
+              <p role="alert" style={{ color: 'var(--foreground)', marginTop: '24px', textAlign: 'center' }}>
+                {t('study.hub.articlesError')}
+              </p>
+            )}
             {hasMore && (
               <div style={{ display: 'flex', justifyContent: 'center', marginTop: '24px' }}>
                 <button
@@ -1055,7 +1134,7 @@ export default function StudyListPage() {
                   {loading ? (
                     <Loader2 size={18} style={{ animation: 'spin 1s linear infinite' }} />
                   ) : (
-                    t('study.hub.loadMore')
+                    t(error ? 'study.hub.retryArticles' : 'study.hub.loadMore')
                   )}
                 </button>
               </div>

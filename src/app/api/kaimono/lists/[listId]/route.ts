@@ -7,7 +7,12 @@ import {
   KAIMONO_USER_HISTORY_COLLECTION,
 } from '../../../constants';
 import type { ShoppingList, UpdateShoppingListInput } from '@/types/kaimono';
-import { hashPasscode, isPasscodeSatisfied } from '@/app/api/_lib/sharePasscode';
+import { hashPasscode } from '@/app/api/_lib/sharePasscode';
+import {
+  checkShareAccess,
+  passcodePromptBody,
+  requireShareCreator,
+} from '@/app/api/_lib/shareAccess';
 
 interface RouteParams {
   params: Promise<{ listId: string }>;
@@ -27,21 +32,14 @@ export const GET = withActivityLog('next_api.kaimono.lists.listId.GET', async (r
 
     const data = listDoc.data()!;
 
-    // Check passcode. The proof is the passcode itself, sent on every
-    // request and hash-compared server-side (constant-time, fail-closed)
-    // — the previous `?verified=true` query param trusted the client's
-    // claim and could simply be appended to bypass the passcode entirely.
+    // The passcode itself (x-share-passcode) is the proof for visitors,
+    // hash-compared server-side on every request; the signed-in creator
+    // and linked members need no passcode.
     const hasPasscode = data.hasPasscode || false;
-    const suppliedPasscode = request.headers.get('x-share-passcode');
-    const passcodeOk = isPasscodeSatisfied(hasPasscode, data.passcodeHash, suppliedPasscode);
+    const access = await checkShareAccess(request, { id: listDoc.id, data });
 
-    if (!passcodeOk) {
-      return NextResponse.json({
-        id: listDoc.id,
-        name: data.name,
-        hasPasscode: true,
-        requiresPasscode: true,
-      });
+    if (!access.ok) {
+      return NextResponse.json(passcodePromptBody(listDoc.id, data));
     }
 
     const list: ShoppingList = {
@@ -78,6 +76,9 @@ export const PUT = withActivityLog('next_api.kaimono.lists.listId.PUT', async (r
   try {
     const { listId } = await params;
     const body: UpdateShoppingListInput = await request.json();
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return NextResponse.json({ error: 'Request body must be an object' }, { status: 400 });
+    }
     const db = getFirestore();
 
     const listRef = db.collection(KAIMONO_LISTS_COLLECTION).doc(listId);
@@ -85,6 +86,23 @@ export const PUT = withActivityLog('next_api.kaimono.lists.listId.PUT', async (r
 
     if (!listDoc.exists) {
       return NextResponse.json({ error: 'List not found' }, { status: 404 });
+    }
+
+    const listData = listDoc.data()!;
+    const access = await checkShareAccess(request, { id: listDoc.id, data: listData });
+    if (!access.ok) return access.response;
+
+    // Setting, changing or removing the passcode is for the creator only.
+    if (body.passcode !== undefined) {
+      const denied = requireShareCreator(
+        listData,
+        access.caller,
+        'Only the creator can change the passcode',
+      );
+      if (denied) return denied;
+      if (body.passcode !== null && (typeof body.passcode !== 'string' || body.passcode.length === 0)) {
+        return NextResponse.json({ error: 'passcode must be a non-empty string or null' }, { status: 400 });
+      }
     }
 
     const updateData: Record<string, unknown> = {
@@ -157,13 +175,10 @@ export const DELETE = withActivityLog('next_api.kaimono.lists.listId.DELETE', as
 
     const listData = listDoc.data()!;
 
-    // Only creator can delete
-    if (listData.createdBy && user?.uid !== listData.createdBy) {
-      return NextResponse.json(
-        { error: 'Only the creator can delete this list' },
-        { status: 403 }
-      );
-    }
+    // Only the authenticated creator can delete (a list created without
+    // signing in has no owner and cannot be deleted through the API).
+    const denied = requireShareCreator(listData, user, 'Only the creator can delete this list');
+    if (denied) return denied;
 
     const batch = db.batch();
 

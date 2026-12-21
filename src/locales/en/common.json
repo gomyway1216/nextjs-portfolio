@@ -75,6 +75,22 @@
     "backToGames": "Back to Games",
     "backToPortfolio": "Back to Portfolio"
   },
+  "siteFooter": {
+    "navLabel": "Site sections",
+    "socialLabel": "Social profiles",
+    "rss": "RSS feed"
+  },
+  "footer": {
+    "navLabel": "Site sections",
+    "rss": "RSS feed"
+  },
+  "notFound": {
+    "title": "404 — Page not found",
+    "text": "The page you are looking for does not exist or has moved. Here are a few places to go next.",
+    "backHome": "Back to home",
+    "browseBlog": "Browse the blog",
+    "viewProjects": "See projects"
+  },
   "projectPage": {
     "loading": "Loading project...",
     "notFoundTitle": "Project not found",
@@ -158,6 +174,75 @@
       "journal": "Journal",
       "other": "Other"
     }
+  },
+  "memoryAdminNav": {
+    "label": "Memory dashboard views",
+    "private": "Private Memory",
+    "privateHint": "Full owner-only index",
+    "public": "Public Preview",
+    "publicHint": "Approved projections only"
+  },
+  "privateMemoryPage": {
+    "kicker": "Owner dashboard",
+    "title": "See how Personal Memory is changing",
+    "subtitle": "Browse the private catalog, inspect its current summaries and revision history, and compare it with the much smaller public projection.",
+    "statsLabel": "Private memory summary",
+    "memoryCount_one": "{{count}} memory",
+    "memoryCount_other": "{{count}} memories",
+    "revisionCount_one": "{{count}} revision",
+    "revisionCount_other": "{{count}} revisions",
+    "publishedCount_one": "{{count}} public projection",
+    "publishedCount_other": "{{count}} public projections",
+    "privacyTitle": "Private data is available only after administrator verification.",
+    "privacyText": "The browser never receives the service credential. Raw evidence is omitted from this dashboard and public projections remain a separate, explicitly approved copy.",
+    "unavailableTitle": "Private Memory is temporarily unavailable",
+    "unavailableText": "The dashboard failed closed. No public endpoint or cached private copy is used as a fallback.",
+    "emptyTitle": "No private memories yet",
+    "emptyText": "Committed private records will appear here after the next refresh.",
+    "activityTitle": "Recent memory activity",
+    "recentUpdates": "Recently updated",
+    "recentAccesses": "Recently used",
+    "currentState": "Current record state",
+    "answersUsingMemory": "Used in answers",
+    "noAccesses": "No answer-use timestamps have been recorded yet.",
+    "indexKicker": "Private catalog",
+    "indexTitle": "Search records and inspect revisions",
+    "searchLabel": "Search private memories",
+    "searchPlaceholder": "Search title, index summary, or tag",
+    "categoryFilter": "Filter by category",
+    "allCategories": "All categories",
+    "sensitivityFilter": "Filter by sensitivity",
+    "allSensitivity": "All sensitivity levels",
+    "sensitivities": {
+      "normal": "Normal",
+      "sensitive": "Sensitive",
+      "restricted": "Restricted"
+    },
+    "resultCount_one": "{{count}} record",
+    "resultCount_other": "{{count}} records",
+    "selectForDetails": "Select one for its current case record",
+    "public": "Public copy",
+    "loadMore": "Show more records",
+    "detailPlaceholderTitle": "Select a memory",
+    "detailPlaceholderText": "Its current detailed case record and immutable revision timeline will appear here.",
+    "loadingDetail": "Loading the private revision history…",
+    "detailError": "This memory history could not be loaded.",
+    "evidenceBoundary": "Raw evidence is deliberately not returned by the dashboard endpoint. Use the audited MCP flow when an exact quotation is necessary.",
+    "revisionHistory": "Revision history",
+    "deleteAction": "Delete record",
+    "deleteKicker": "Permanent action",
+    "deleteTitle": "Delete this memory record?",
+    "deleteDescription": "This permanently removes the complete lineage, revision history, related pending proposals, and access metadata. It cannot be undone.",
+    "deletePublicWarning": "This record has a public projection. That public copy will be removed too.",
+    "deleteRecord": "Record",
+    "deleteRecordId": "Record ID",
+    "deleteRevision": "Revision",
+    "deleteConfirmationLabel": "To confirm, enter the exact record title shown below:",
+    "deleteCancel": "Cancel",
+    "deleteConfirm": "Delete permanently",
+    "deleting": "Deleting…",
+    "deleteError": "The record was not deleted. It may have changed since you opened it; close this dialog, reload the record, and try again.",
+    "deleteSuccess": "Deleted “{{title}}” and its complete revision lineage."
   },
   "toolsPage": {
     "kicker": "Tools",
@@ -254,6 +339,7 @@
         "systemDesign": "System Design",
         "engineeringPractices": "Engineering Practices",
         "fintechPayments": "Fintech / Payments",
+        "aiEngineering": "AI Engineering",
         "career": "Career",
         "technology": "Technology",
         "life": "Life"
@@ -268,12 +354,27 @@
       "related": "Related posts",
       "like": "Like",
       "liked": "Liked",
-      "unlike": "Remove like"
+      "unlike": "Remove like",
+      "share": "Share",
+      "shareOn": "Share on {{network}}",
+      "copyLink": "Copy link",
+      "linkCopied": "Link copied",
+      "copyFailed": "Could not copy",
+      "moreFrom": "More in {{category}}"
+    },
+    "author": {
+      "label": "Written by",
+      "blurb": "Senior fintech engineer in San Francisco building payments, risk, and operations systems, and founder of the Bay Area AI Study Group. I write about the decisions behind production systems and the things I build on the side.",
+      "aboutLink": "More about me",
+      "allPosts": "All posts"
     }
   },
   "study": {
     "hub": {
       "title": "Study Articles",
+      "articlesLoading": "Loading articles...",
+      "articlesError": "Articles could not be loaded. Please try again.",
+      "retryArticles": "Try again",
       "menu": "Menu",
       "searchPlaceholder": "Search articles...",
       "generalCategory": "General",
@@ -305,6 +406,7 @@
         "category": "Category",
         "difficulty": "Difficulty",
         "language": "Language",
+        "date": "Date",
         "allCategories": "All Categories",
         "allDifficulties": "All Difficulties",
         "allLanguages": "All Languages",
@@ -320,10 +422,40 @@
           "ko": "Korean"
         }
       },
+      "sort": {
+        "label": "Sort by creation date",
+        "newestFirst": "Newest first",
+        "oldestFirst": "Oldest first"
+      },
       "statusFilter": {
         "all": "All ({{count}})",
         "unread": "Unread ({{count}})",
         "read": "Read ({{count}})"
+      },
+      "articleFeedback": {
+        "title": "Was this useful?",
+        "description": "Tap to save privately. Your feedback helps choose future topics and explanation depth.",
+        "details": "Add a reason or preference (optional)",
+        "retry": "Try loading again",
+        "skipped": "Marked as not reading this time",
+        "loading": "Loading feedback...",
+        "loadError": "Could not load your feedback.",
+        "save": "Save feedback",
+        "saving": "Saving...",
+        "saved": "Saved for future lesson selection.",
+        "saveError": "Could not save your feedback.",
+        "skip": "Not reading this time",
+        "undoSkip": "Undo skip",
+        "signals": {
+          "useful": "Useful",
+          "not_useful": "Not useful",
+          "too_niche": "Too niche / edge case",
+          "not_relevant": "Not what I want to learn",
+          "interesting": "Interesting",
+          "already_knew": "I knew this",
+          "too_difficult": "Too difficult",
+          "want_more": "More like this"
+        }
       },
       "emptyState": {
         "allCaughtUp": "All caught up!",
@@ -403,6 +535,26 @@
     }
   },
   "games": {
+    "ogiri": {"title": "みんなのパーティー · Japanese Party Games", "description": "Twelve Japanese party games for 3–12 players: Ogiri, majority votes, guessing who wrote it, matching answers, a drawing relay, picture shiritori, a drawing quiz, charades, minority wins, a 0–100 thermometer, word wolf and a bluffing quiz. One room, TV, custom prompts, shared points and history."},
+    "tomoshibi": {
+      "title": "Tomoshibi — Ruins of the Lantern",
+      "description": "Twenty-one floors down, carrying a torch that burns a point every turn. Let it go out and you can barely see — and the things that live down there hit harder in the dark."
+    },
+    "starcat-caravan": {
+      "title": "Starcat Caravan",
+      "description": "Explore six islands with your collectible cat party. Find treasure, follow their stories and restore the starlight.",
+      "longDescription": "Collect and train a party of up to four cats. Walk through six islands, meet lightkeepers and find treasure. Dodge enemy attacks and use one big move while your party attacks automatically. Sign in to keep companions, exploration, chests and story progress on your account.",
+      "howToPlay": [
+        "Use Stardrops to collect companions. A ★4+ is guaranteed within 10 wishes and a ★5 within 50.",
+        "Train up to four companions and choose a party leader to explore the islands.",
+        "Meet keepers, find chests and restore lanterns. Move out of enemy attacks and use Star bond; normal attacks are automatic."
+      ],
+      "features": [
+        "Unique companions with three rarities and three elements",
+        "Real-time battles across six islands",
+        "Free wishes, duplicate upgrades, and account saves"
+      ]
+    },
     "blackjack": {
       "subtitle1": "Basic strategy makes blackjack a nearly fair game (house edge ~0.5%).",
       "subtitle2": "Playing Mimic Dealer or Always Stand without thinking loses tens of times more — see the difference in real play and simulation.",
@@ -488,6 +640,7 @@
       "hard": "Hard"
     },
     "category": {
+      "party": "Party",
       "label": "Category",
       "labelPlural": "Categories",
       "arcade": "Arcade",
@@ -582,6 +735,25 @@
         "Piece promotion system",
         "Multiple AI difficulty levels",
         "Move analysis and suggestions"
+      ]
+    },
+    "blokus": {
+      "title": "Blokus",
+      "description": "Claim the board corner by corner with 21 pieces, against AI rivals from easy to master. Four-colour classic or two-player Duo.",
+      "longDescription": "Blokus is an abstract strategy game of territory. Every colour has the same 21 pieces, and each new piece must touch your own colour at a corner but never along an edge. Play the four-colour classic on a 20×20 board against three AIs, or Duo on a 14×14 board against one. Five AI levels run from a casual beginner to a master that plays out its best ideas before it moves.",
+      "howToPlay": [
+        "Pick a piece from your tray, then rotate or flip it",
+        "Your first piece must cover your start square",
+        "Every later piece must touch your own colour at a corner, never along an edge",
+        "When no piece fits you are out; the game ends when nobody can move",
+        "The fewest squares left in hand wins: all 21 placed scores +15, or +20 with the single square last"
+      ],
+      "features": [
+        "Classic four-colour and two-player Duo",
+        "Five AI levels, tested against each other in self-play",
+        "Mouse, touch and keyboard controls",
+        "Open corners marked on the board",
+        "Official scoring"
       ]
     },
     "othello": {
@@ -929,6 +1101,24 @@
           "selectGiveCount": "Select {{count}} card(s) to give",
           "giveCardNotInHand": "A card to give is not in your hand"
         },
+        "hint": {
+          "button": "Hint",
+          "play": "Hint: play {{cards}}",
+          "pass": "Hint: pass",
+          "give": "Give: {{cards}}",
+          "discard": "Discard: {{cards}}",
+          "selected": "The suggested cards are selected — press Play to confirm.",
+          "reasons": {
+            "finish": "This empties your hand.",
+            "forbiddenFinish": "This empties your hand, but going out on this card is a forbidden finish — you will be ranked last.",
+            "eightCut": "The 8 clears the table and gives you the lead.",
+            "revolution": "A revolution flips card strength.",
+            "lead": "You have the lead, so shed weak cards and big sets first.",
+            "beat": "This beats the table and thins your hand.",
+            "noLegalPlay": "Nothing in your hand can beat the table.",
+            "holdStrong": "You could play, but it is better to save those cards and pass."
+          }
+        },
         "menu": {
           "chooseMode": "Choose a mode to start playing.",
           "vsAIMode": "Play vs AI (3–6 players)",
@@ -1159,6 +1349,38 @@
       "title": "Roulette & Martingale",
       "description": "Play European roulette, then simulate how Martingale betting fails under limits."
     },
+    "slot-machine": {
+      "title": "Slot Machine",
+      "description": "Spin a classic 3-reel slot, then see the exact odds, RTP, and why near misses are designed in."
+    },
+    "baccarat": {
+      "title": "Baccarat",
+      "description": "Play Punto Banco from an 8-deck shoe with casino scoreboards and the exact odds of the next hand."
+    },
+    "video-poker": {
+      "title": "Video Poker",
+      "description": "Play Jacks or Better with the exact value of every hold, then see why a 9/6 machine returns 99.54%."
+    },
+    "three-card-poker": {
+      "title": "Three Card Poker",
+      "description": "Ante, look at your three cards, then play or fold against the dealer — with the exact value of every decision and bet."
+    },
+    "craps": {
+      "title": "Craps",
+      "description": "Roll the dice at a full craps table, then see the exact house edge of every bet — from 0% to 16.7%."
+    },
+    "medal-center": {
+      "title": "Medal Game Center",
+      "description": "A Japanese arcade’s medal counter: your medals for every machine on the floor, kept on your account, with a daily bonus, a free refill when you run out, and the one reset. Medals are for play only, not money."
+    },
+    "medal-pusher": {
+      "title": "Medal Pusher",
+      "description": "Drop medals into a Japanese-style arcade pusher: spin the slot, roll the sugoroku die, pick a treasure chest, topple medal towers and push prize balls over the edge — then measure how much the open sides keep."
+    },
+    "janken": {
+      "title": "Calico Janken",
+      "description": "A candy-shop janken machine at the Medal Center: beat the calico cat at rock, paper, scissors with your medals, let the ring of lamps decide your win, double up if you dare — and see why exactly 90 of every 100 medals come back."
+    },
     "monty-hall": {
       "title": "Monty Hall",
       "description": "Pick a door, decide whether to switch, and compare the odds with simulation."
@@ -1175,9 +1397,13 @@
       "title": "Gambler's Ruin",
       "description": "Model how bankroll, target, and win rate change the risk of ruin."
     },
+    "kelly-criterion": {
+      "title": "Kelly Criterion",
+      "description": "Bet on a coin that favors you, then see why one bet size beats all the others — and why betting more loses."
+    },
     "blackjack": {
-      "title": "Blackjack Strategy",
-      "description": "Play simplified blackjack with basic-strategy hints and strategy simulations."
+      "title": "Blackjack",
+      "description": "Play six-deck blackjack with basic-strategy hints, then see the exact value of every play and the house edge of each rule."
     },
     "texas-holdem": {
       "title": "Texas Hold'em",
@@ -1202,6 +1428,62 @@
     "mahjong": {
       "title": "Riichi Mahjong",
       "description": "Play a full East-round riichi mahjong game against three AI seats, yaku and fu included."
+    },
+    "fishing": {
+      "title": "Big Catch Harbor",
+      "description": "A fishing medal machine at the Medal Center: cast for 1, 3 or 5 medals, reel in whatever bites — from tiny fry to a treasure chest and the harbor’s giant lord — and see why exactly 90 of every 100 medals come back."
+    },
+    "horse-race": {
+      "title": "Mini Turf Racing",
+      "description": "A horse-racing medal machine on a miniature track: six horses, win and quinella tickets bought with your medals, a race run to a result drawn at the off — and the exact odds of every ticket, all of them bringing back 89.5% to 90%."
+    },
+    "ball-bingo": {
+      "title": "Ball Bingo",
+      "description": "A ball-drop bingo of the Medal Center: shoot balls through the pins into numbered pockets, line up a 3×3 card, catch FREE and CHANCE for more balls — and see the exact odds of every line, and why about 90 of every 100 medals come back."
+    },
+    "big-wheel": {
+      "title": "Star Festival Big Wheel",
+      "description": "A big upright prize wheel at the Medal Center: put your medals on its numbers, watch the 54-segment wheel clack to a stop under the flapper, and chase the Milky Way Chance’s second spin up to ×400 — every number bringing back exactly 90%."
+    },
+    "high-low": {
+      "title": "High & Low Ladder",
+      "description": "The card machine of the Medal Center: guess whether the next card is higher or lower, climb a twelve-rung ladder and TAKE your medals before a miss — with the best play for every card on every rung, worked out exactly: 89.96% back."
+    },
+    "sic-bo": {
+      "title": "Moonlit Sic Bo",
+      "description": "An electronic Sic Bo table at the Medal Center: put your medals on Small, Big, totals, doubles, triples and single numbers, watch three dice tumble under a glass dome, and see every winning area light up — on a real casino paytable, Small and Big bringing back 97.2%."
+    },
+    "sugoroku": {
+      "title": "Whale Isle Sugoroku",
+      "description": "The board-game machine of the Medal Center: roll the die in its dome, sail the boat round thirty squares of Whale Isle, and ride the whale to the blowhole for the jackpot — with every square’s next roll worked out exactly, so that no square is one to bet big on."
+    },
+    "coin-maze": {
+      "title": "Candy Shop Medal Maze",
+      "description": "The candy shop corner’s flick-a-medal maze: drop one medal into the glass case, flick it with the levers through four moving gates and down the pins into WIN — with perfect timing, an everyday hand and blind presses each worked out exactly, so that no timing beats the machine."
+    },
+    "keno": {
+      "title": "Video Keno",
+      "description": "The video & slots corner’s keno cabinet: mark 1 to 10 of the 80 numbers, bet, and watch 20 balls drawn one by one — a paytable for every number of spots, a catch on the last ball paying ×5, and every ticket’s return worked out exactly from the hypergeometric odds, at about 90% for each."
+    },
+    "smart-ball": {
+      "title": "Hot Spring Smart Ball",
+      "description": "The hot-spring town’s smart ball: pull the plunger, shoot ten glass marbles round the rail and down through the pins into sixteen numbered holes, and light four in a row for BINGO — with perfect play, an everyday hand and blind shots each worked out exactly, so that no pull beats the machine."
+    },
+    "pachinko": {
+      "title": "Goldfish Lantern Pachinko",
+      "description": "The game center’s pachinko corner: a light-odds digital pachinko (1 in 99.9) whose balls are lent for medals. Turn the handle, shoot the balls through the nails into the start pocket, line up three lanterns for a big hit and ride ST — with perfect play (stopping while four holds wait), an everyday hand and an untouched handle each worked out exactly, so that no hand beats the machine."
+    },
+    "carousel-pusher": {
+      "title": "Cherry Blossom Carousel",
+      "description": "The pusher corner’s second cabinet: a single-station medal pusher whose pusher turns. A carousel on a pole a little off its centre swings its skirt round the field and shoves the medals towards the edge; drop a medal as a hole on its deck comes round to roll the counter, and 7-7-7 tips the treasure dish across the field — its returns measured over millions of medals, best play about 90%."
+    },
+    "shooting-gallery": {
+      "title": "Onsen Shooting Gallery",
+      "description": "The hot-spring town’s cork-gun gallery: six corks, three tiers of figures on red felt, and only a figure that comes off the shelf counts. Pick a figure, fire as the swaying sight crosses its top edge, and slide the big beckoning cat to the brink — with perfect play, an everyday hand and blind shots each worked out exactly, so that no aim beats the machine."
+    },
+    "ball-tower": {
+      "title": "Firework Ball Tower",
+      "description": "The festival floor’s big machine: a steel ball goes up the lift to the top of a glass tower and comes down five turning discs ringed with pockets. UP drops it to the disc below, OUT ends the run, every other pocket pays a multiple of the bet, and only a run that goes UP all the way reaches the jackpot — every pocket’s chances worked out exactly, every bet bringing back 90%."
     }
   },
   "home": {
@@ -1243,7 +1525,8 @@
       },
       "cta": {
         "downloadCv": "Download CV",
-        "exploreTools": "Explore Tools"
+        "viewProjects": "View projects",
+        "readBlog": "Read the blog"
       },
       "stats": {
         "experienceValue": "6+ yrs",
@@ -1351,7 +1634,8 @@
       },
       "tools": {
         "title": "Useful Tools",
-        "subtitle": "Production-ready utilities built to solve real-world day-to-day problems."
+        "subtitle": "Production-ready utilities built to solve real-world day-to-day problems.",
+        "viewAll": "View all tools"
       },
       "study": {
         "title": "Study Lab",

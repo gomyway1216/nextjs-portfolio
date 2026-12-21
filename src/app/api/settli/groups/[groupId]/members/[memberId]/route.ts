@@ -4,6 +4,7 @@ import { SETTLI_GROUPS_COLLECTION, SETTLI_PAYMENTS_COLLECTION } from '../../../.
 import type { UpdateMemberInput, Member } from '@/types/settli';
 
 import { withActivityLog } from '@/app/api/_lib/withActivityLog';
+import { checkShareAccess } from '@/app/api/_lib/shareAccess';
 interface RouteParams {
   params: Promise<{ groupId: string; memberId: string }>;
 }
@@ -23,6 +24,9 @@ export const PUT = withActivityLog('next_api.settli.groups.groupId.members.membe
     }
 
     const groupData = groupDoc.data()!;
+    const access = await checkShareAccess(request, { id: groupDoc.id, data: groupData });
+    if (!access.ok) return access.response;
+
     const members: Member[] = groupData.members || [];
 
     const memberIndex = members.findIndex((m) => m.id === memberId);
@@ -65,6 +69,9 @@ export const DELETE = withActivityLog('next_api.settli.groups.groupId.members.me
     }
 
     const groupData = groupDoc.data()!;
+    const access = await checkShareAccess(request, { id: groupDoc.id, data: groupData });
+    if (!access.ok) return access.response;
+
     const members: Member[] = groupData.members || [];
 
     const memberIndex = members.findIndex((m) => m.id === memberId);

@@ -5,9 +5,7 @@
  * backend handler at:
  *   Yudai-new-portfolio-backend-ts:functions/src/gameRoom/dispatcher.ts
  *
- * Territory Number and Bigger Number rooms route through this client.
- * The remaining multiplayer games keep using `gameRoomService.ts` (Next.js
- * API routes) until they're migrated.
+ * Every multiplayer game's room actions route through this client.
  */
 
 import { fetchCloudFunction } from '@/lib/cloudFunctionFetch';
@@ -191,6 +189,54 @@ export function submitOthelloMove(args: {
   turn: number;
 }): Promise<GenericResponse> {
   return call<GenericResponse>({ action: 'submitAction', ...args });
+}
+
+/**
+ * Blokus — place a piece, as an engine move id. Server validates the seat
+ * (including the shared colour's rotation), that `match` and `turn` are current
+ * and that the move is legal, then auto-passes every colour after it with no move.
+ */
+export function submitBlokusMove(args: {
+  roomId: string;
+  playerId: string;
+  move: number;
+  turn: number;
+  match: number;
+}): Promise<GenericResponse> {
+  return call<GenericResponse>({ action: 'submitAction', type: 'place', ...args });
+}
+
+/**
+ * Blokus — the turn has run out. Any member may call it; the server checks
+ * the time on its own clock and passes that colour for good.
+ */
+export function claimBlokusTimeout(args: {
+  roomId: string;
+  playerId: string;
+  turn: number;
+  match: number;
+}): Promise<GenericResponse> {
+  return call<GenericResponse>({ action: 'submitAction', type: 'timeout', ...args });
+}
+
+/** Blokus lobby — take a colour, swapping with whoever holds it. */
+export function pickBlokusColor(args: {
+  roomId: string;
+  playerId: string;
+  color: number;
+}): Promise<GenericResponse> {
+  return call<GenericResponse>({ action: 'submitAction', type: 'pick', ...args });
+}
+
+/**
+ * Blokus — the host plays again with the same seats. If someone has left,
+ * the room goes back to the lobby instead.
+ */
+export function rematchBlokus(args: {
+  roomId: string;
+  playerId: string;
+}): Promise<GenericResponse> {
+  return call<GenericResponse>({ action: 'submitAction', type: 'rematch', ...args });
 }
 
 /**

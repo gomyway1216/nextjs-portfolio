@@ -1,13 +1,13 @@
 'use client';
 import * as util from '@/lib/utils/util';
-import { getProjectPath } from '@/lib/projectRoutes';
+import { buildProjectSlugMap, getProjectPath } from '@/lib/projectRoutes';
 import { createPlainTextExcerpt } from '@/lib/text';
 import type { Project } from '@/services/projectsService';
 import * as projectApi from '@/services/projectsService';
 import { ArrowRight } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Tab, TabList, TabPanel, Tabs } from 'react-tabs';
 
@@ -16,6 +16,10 @@ const tabList = ['All', 'Web App', 'Mobile', 'AI/ML', 'Console'];
 type PortfolioCategory = typeof tabList[number];
 type ProjectsByCategory = Record<PortfolioCategory, Project[]>;
 const HOME_PROJECT_LIMIT = 4;
+
+function emptyProjectsByCategory(): ProjectsByCategory {
+  return {'All': [], 'Web App': [], 'Mobile': [], 'AI/ML': [], 'Console': []};
+}
 
 function normalizeTechnology(technology: Project['technologies'][number] | null | undefined): string {
   if (!technology) return '';
@@ -30,32 +34,41 @@ function sortProjectsByDate(projects: Project[]): Project[] {
   });
 }
 
-const PortfolioAnimation = () => {
+export function classifyProjects(projects: Project[]): ProjectsByCategory {
+  const classified = emptyProjectsByCategory();
+  sortProjectsByDate(projects).forEach((project) => {
+    classified.All.push(project);
+    project.categories?.forEach((category) => {
+      if (Object.prototype.hasOwnProperty.call(classified, category)) {
+        classified[category as PortfolioCategory].push(project);
+      }
+    });
+  });
+  return classified;
+}
+
+interface PortfolioAnimationProps {
+  initialProjects?: Project[];
+}
+
+const PortfolioAnimation = ({ initialProjects }: PortfolioAnimationProps) => {
   const { t } = useTranslation();
   const [projectsByCategory, setProjectsByCategory]
-    = useState<ProjectsByCategory>({'All': [], 'Web App': [], 'Mobile': [], 'AI/ML': [], 'Console': []});
-  const [isLoading, setIsLoading] = useState(true);
+    = useState<ProjectsByCategory>(() => classifyProjects(initialProjects ?? []));
+  const [isLoading, setIsLoading] = useState(initialProjects === undefined);
   const [hasError, setHasError] = useState(false);
 
   useEffect(() => {
+    if (initialProjects !== undefined) return;
+
     let cancelled = false;
 
-    const classifyProjects = async () => {
+    const loadProjects = async () => {
       setIsLoading(true);
       setHasError(false);
 
       try {
-        const classified: ProjectsByCategory = {All: [], 'Web App': [], Mobile: [], 'AI/ML': [], Console: []};
-        const fetchedProjects: Project[] = sortProjectsByDate(await projectApi.getProjects());
-
-        fetchedProjects.forEach((project) => {
-          classified.All.push(project);
-          project.categories?.forEach((cat) => {
-            if (Object.prototype.hasOwnProperty.call(classified, cat)) {
-              classified[cat as PortfolioCategory].push(project);
-            }
-          });
-        });
+        const classified = classifyProjects(await projectApi.getProjects());
 
         if (!cancelled) setProjectsByCategory(classified);
       } catch (error) {
@@ -66,11 +79,14 @@ const PortfolioAnimation = () => {
       }
     };
 
-    classifyProjects();
+    loadProjects();
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [initialProjects]);
+
+  // 'All' holds every project, which is what slug uniqueness is relative to.
+  const slugMap = useMemo(() => buildProjectSlugMap(projectsByCategory.All), [projectsByCategory]);
 
   const renderProjects = (projects: Project[], category: string) => {
     if (isLoading) {
@@ -103,7 +119,8 @@ const PortfolioAnimation = () => {
             >
               <Link
                 className="project-card modern-card"
-                href={getProjectPath(project.id)}
+                href={getProjectPath(project, slugMap)}
+                prefetch
                 aria-label={t('home.sections.work.cardLabel', { title: project.title })}
               >
                 <div className="project-card__media">

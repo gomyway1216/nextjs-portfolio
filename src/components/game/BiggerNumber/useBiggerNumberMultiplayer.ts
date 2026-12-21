@@ -16,7 +16,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import * as gameActionClient from '@/services/gameActionClient';
 import { generatePlayerId, type MultiplayerContext } from '@/services/gameRoomService';
-import { subscribeToPath } from '@/lib/firebaseRealtimeDb';
+import {
+  hiddenGameIdOf,
+  subscribeToRoomWithPrivate,
+  type PrivateGameView,
+} from '@/services/gamePrivateState';
 import type {
   BiggerNumberGameRoom,
   BiggerNumberNetworkState,
@@ -39,7 +43,23 @@ type WireState = Partial<BiggerNumberNetworkState> & {
   scoresJson?: string;
   handsJson?: string;
   pendingPicks?: BiggerNumberPendingActions;
+  /** Newer format: the game's id; `pendingPicks` then carry no `card`. */
+  gameId?: string;
 };
+
+/**
+ * In a newer-format game (see gamePrivateState) the room shows that a pick
+ * was made but not which card; this player's own card comes from their
+ * private view. Exported for its unit test.
+ */
+export function withOwnPick(raw: WireState | null | undefined, privateView: PrivateGameView | null, playerId: string) {
+  const mine = raw?.pendingPicks?.[playerId];
+  if (!raw || !hiddenGameIdOf(raw) || !mine || mine.card !== undefined) return raw;
+  let pick: BiggerNumberPendingActions[string] | null = null;
+  try { pick = privateView?.pickJson ? JSON.parse(privateView.pickJson) : null; } catch { /* not there yet */ }
+  if (!pick || pick.round !== mine.round) return raw;
+  return { ...raw, pendingPicks: { ...raw.pendingPicks, [playerId]: { ...mine, card: pick.card } } };
+}
 
 function rehydrateGameState(raw: WireState | null | undefined): BiggerNumberNetworkState | null {
   if (!raw) return null;
@@ -113,9 +133,10 @@ export function useBiggerNumberMultiplayer(): UseBiggerNumberMultiplayerReturn {
   // Realtime room subscription (RTDB reads only; writes go via CF).
   useEffect(() => {
     if (!context.roomId) return;
-    const unsub = subscribeToPath<BiggerNumberGameRoom & { gameState?: WireState }>(
-      `gameRooms/${context.roomId}`,
-      (roomData) => {
+    const unsub = subscribeToRoomWithPrivate<BiggerNumberGameRoom & { gameState?: WireState }>(
+      context.roomId,
+      playerId,
+      (roomData, privateView) => {
         if (!roomData) {
           setContext((prev) => ({
             ...prev,
@@ -128,7 +149,7 @@ export function useBiggerNumberMultiplayer(): UseBiggerNumberMultiplayerReturn {
           setGameState(null);
           return;
         }
-        const rehydratedState = rehydrateGameState(roomData.gameState);
+        const rehydratedState = rehydrateGameState(withOwnPick(roomData.gameState, privateView, playerId));
         const rehydratedRoom = (
           rehydratedState
             ? { ...roomData, gameState: rehydratedState }
@@ -149,7 +170,7 @@ export function useBiggerNumberMultiplayer(): UseBiggerNumberMultiplayerReturn {
       },
     );
     return unsub;
-  }, [context.roomId]);
+  }, [context.roomId, playerId]);
 
   const otherPlayer = useMemo(() => {
     if (!room) return null;

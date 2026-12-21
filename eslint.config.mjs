@@ -23,6 +23,11 @@ const eslintConfig = defineConfig([
     "scripts/**",
     "docs/**",
     "native/**",
+    // Godot HTML5 export glue shipped under public/: generated engine code, not ours
+    // to fix. It is also big enough that including it changes what the project-wide
+    // rules report elsewhere — adding it turned seven unrelated warnings in
+    // src/hooks/useStudy.ts into errors, with the file itself untouched.
+    "public/games/**",
     // AssemblyScript sources (WASM engine): use AS decorators/syntax that the TS parser rejects.
     "wasm-spike/**",
   ]),
@@ -54,6 +59,27 @@ const eslintConfig = defineConfig([
     files: ["**/*.js"],
     rules: {
       "@typescript-eslint/no-require-imports": "off",
+    },
+  },
+  {
+    // Every e2e spec takes `test` from tests/e2e/fixtures.ts, which fakes the medal floor's API for every browser
+    // context; Playwright's own lets the floor's requests reach a server that cannot answer them on CI. The two shogi
+    // Worker specs deliberately fake nothing (and open no page that asks the floor).
+    files: ["tests/e2e/**/*.spec.ts"],
+    ignores: ["tests/e2e/shogi-engine-worker-parity.spec.ts", "tests/e2e/shogi-worker-boot-resilience.spec.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            {
+              name: "@playwright/test",
+              importNames: ["test"],
+              message: "Import `test` from './fixtures': it fakes the medal floor's API for every context (fixtures.ts).",
+            },
+          ],
+        },
+      ],
     },
   },
 ]);

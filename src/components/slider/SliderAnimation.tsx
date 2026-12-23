@@ -32,7 +32,7 @@ const Slider = ({ initialProfile, initialResumeLink }: SliderProps) => {
   const { profile, loading: profileLoading } = useProfile(initialProfile);
   const prefersReducedMotion = usePrefersReducedMotion();
   const contactEmail = profile?.email || FALLBACK_CONTACT_EMAIL;
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const heroImageUrl = isSupportedProfileImageUrl(profile?.profileImageUrl)
     ? profile.profileImageUrl
     : profileLoading
@@ -112,6 +112,7 @@ const Slider = ({ initialProfile, initialResumeLink }: SliderProps) => {
                 >
                   {mounted && !prefersReducedMotion ? (
                     <TypeAnimation
+                      key={i18n.resolvedLanguage}
                       sequence={[
                         t('home.hero.roles.seniorSoftwareEngineer'),
                         2000,

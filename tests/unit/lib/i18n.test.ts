@@ -14,11 +14,13 @@ describe('createI18nInstance', () => {
   });
 
   it.each(['en', 'ja'] as const)('renders the Atlas profile in %s', (lang) => {
-    const { t } = createI18nInstance(lang);
-    expect(t('home.hero.description')).toContain('Atlas HQ');
+    const instance = createI18nInstance(lang);
+    const t = instance.getFixedT(lang);
+    expect(t('home.hero.roles.fintechEngineer')).toBe(lang === 'ja' ? '決済と融資' : 'Payments and Lending');
+    expect(t('home.hero.description')).toContain(lang === 'ja' ? '社内運用基盤' : 'Atlas HQ');
     expect(t('home.impact.metrics.annual.label')).toContain(lang === 'ja' ? '融資' : 'credit');
-    expect(t('home.impact.metrics.coverage.value')).toContain('75,000');
-    expect(t('home.about.biographyText')).toContain('Personal Memory');
+    expect(t('home.impact.metrics.coverage.value')).toContain(lang === 'ja' ? '75,000店舗以上' : '75,000+');
+    expect(t('home.about.biographyText')).toContain(lang === 'ja' ? '個人開発のPersonal Memory' : 'Personal Memory');
   });
 
   it('keeps concurrent render instances isolated', async () => {

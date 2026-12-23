@@ -1500,7 +1500,7 @@
       "badge": "シニア・フィンテックエンジニア",
       "greeting": "こんにちは、私は",
       "name": "矢口 雄大",
-      "description": "PayPalで決済基盤を開発し、現在はAtlasでデビットカード決済と社内運用基盤のAtlas HQを一から構築。車を担保にした融資サービスでは、開発をリードしました。",
+      "description": "PayPalで決済基盤を開発し、現在はAtlasでデビットカード決済と社内運用基盤のAtlas HQを一から構築。車を担保に融資枠を設定するサービスの開発もリードしました。",
       "roles": {
         "seniorSoftwareEngineer": "プロダクト志向のフィンテックエンジニア",
         "fintechEngineer": "決済と融資",
@@ -1528,7 +1528,7 @@
       "metrics": {
         "annual": {
           "value": "3か月未満",
-          "label": "自動車担保融資の開発開始から提供開始まで"
+          "label": "自動車担保の融資枠を提供するまでの期間（初回コミットから）"
         },
         "platform": {
           "value": "300人以上",

@@ -13,6 +13,14 @@ describe('createI18nInstance', () => {
     expect(japanese.t('home.hero.greeting')).toBe('こんにちは、私は');
   });
 
+  it.each(['en', 'ja'] as const)('renders the Atlas profile in %s', (lang) => {
+    const { t } = createI18nInstance(lang);
+    expect(t('home.hero.description')).toContain('Atlas HQ');
+    expect(t('home.impact.metrics.annual.label')).toContain(lang === 'ja' ? '融資' : 'credit');
+    expect(t('home.impact.metrics.coverage.value')).toContain('75,000');
+    expect(t('home.about.biographyText')).toContain('Personal Memory');
+  });
+
   it('keeps concurrent render instances isolated', async () => {
     const english = createI18nInstance('en');
     const japanese = createI18nInstance('ja');

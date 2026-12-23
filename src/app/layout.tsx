@@ -57,7 +57,7 @@ const geistMono = Geist_Mono({
 const SITE_NAME = 'Yudai Yaguchi';
 const SITE_TITLE = 'Yudai Yaguchi — Senior Fintech Engineer';
 const SITE_DESCRIPTION =
-  'Senior software engineer building fintech systems across payments, risk/compliance, and product growth, and founder/organizer of the JTPA-supported Bay Area AI Study Group.';
+  'Senior software engineer and tech lead at Atlas building payments, lending, and operations platforms. Previously at PayPal. Organizer of the Bay Area AI Study Group.';
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),

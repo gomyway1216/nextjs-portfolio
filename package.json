@@ -151,6 +151,9 @@
     "vitest": "^5.1.2"
   },
   "overrides": {
+    "html-to-text": {
+      "htmlparser2": "11.0.0"
+    },
     "@grpc/grpc-js": "1.14.5",
     "brace-expansion": "5.0.12",
     "postcss": "8.5.23",

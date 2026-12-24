@@ -333,6 +333,18 @@ export function submitDaifugoPass(args: {
 }
 
 /**
+ * Space Invaders — the host marks a running co-op match finished. In-game
+ * sync stays on direct RTDB writes; only this room status change goes
+ * through the dispatcher.
+ */
+export function endSpaceInvadersGame(args: {
+  roomId: string;
+  playerId: string;
+}): Promise<GenericResponse> {
+  return call<GenericResponse>({ action: 'submitAction', type: 'end', ...args });
+}
+
+/**
  * kuizu — submit an answer for the current question. Server validates
  * the phase is `question` and the questionIdx matches, scores the
  * answer (correctness + time + streak bonuses), and flips to

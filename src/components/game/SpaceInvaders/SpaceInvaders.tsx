@@ -871,7 +871,7 @@ const SpaceInvaders: React.FC = () => {
         if (gameModeRef.current === 'multi' && mp.context.isHost) {
           // Only the host marks the room finished; co-op has no winner. The
           // joiner picks the end up from room.status.
-          mp.endGame(null);
+          mp.endGame();
         }
       }
       // Keep drawing until the last burst and pop-up have faded (see the top

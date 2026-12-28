@@ -14,6 +14,7 @@ import {
 } from '@/types/study';
 import { ArrowLeft, ChevronLeft, ChevronRight, Check, Loader2, History, RotateCcw } from 'lucide-react';
 import { MatchingQuestionInput, MatchingReview } from '@/components/study/QuizMatching';
+import { getCorrectAnswerText } from '@/lib/quizCorrectAnswer';
 
 // Simple markdown renderer for feedback text
 function renderMarkdown(text: string): React.ReactNode {
@@ -426,30 +427,8 @@ export default function StudyQuizPage() {
                 return String(answerValue);
               };
 
-              // Get the correct answer text for display
-              const getCorrectAnswerText = (): string | null => {
-                // For multiple choice/true-false, find the correct option
-                if (question.type === QuizQuestionType.MULTIPLE_CHOICE ||
-                    question.type === QuizQuestionType.TRUE_FALSE) {
-                  const correctOption = question.options?.find((o) => o.isCorrect);
-                  return correctOption?.text || null;
-                }
-
-                // For multiple select, find all correct options
-                if (question.type === QuizQuestionType.MULTIPLE_SELECT) {
-                  const correctOptions = question.options?.filter((o) => o.isCorrect);
-                  if (correctOptions && correctOptions.length > 0) {
-                    return correctOptions.map((o) => o.text).join(', ');
-                  }
-                  return null;
-                }
-
-                // For other types, use the feedback's correctAnswer or expectedAnswer
-                return feedback?.correctAnswer || question.expectedAnswer || null;
-              };
-
               const userAnswerText = getAnswerDisplayText(answers[question.id]);
-              const correctAnswerText = getCorrectAnswerText();
+              const correctAnswerText = getCorrectAnswerText(question, feedback);
 
               return (
                 <div
@@ -673,16 +652,7 @@ export default function StudyQuizPage() {
                 return String(answerValue);
               };
 
-              const getCorrectAnswerText = (): string | null => {
-                if (question.type === QuizQuestionType.MULTIPLE_CHOICE || question.type === QuizQuestionType.TRUE_FALSE) {
-                  return question.options?.find((o) => o.isCorrect)?.text || null;
-                }
-                if (question.type === QuizQuestionType.MULTIPLE_SELECT) {
-                  const correct = question.options?.filter((o) => o.isCorrect);
-                  return correct && correct.length > 0 ? correct.map((o) => o.text).join(', ') : null;
-                }
-                return feedback?.correctAnswer || question.expectedAnswer || null;
-              };
+              const correctAnswerText = getCorrectAnswerText(question, feedback);
 
               return (
                 <div
@@ -713,10 +683,10 @@ export default function StudyQuizPage() {
                     </span>
                   </div>
                   )}
-                  {question.type !== QuizQuestionType.MATCHING && !feedback?.isCorrect && getCorrectAnswerText() && (
+                  {question.type !== QuizQuestionType.MATCHING && !feedback?.isCorrect && correctAnswerText && (
                     <div style={{ fontSize: '14px', marginBottom: '8px' }}>
                       <span style={{ color: '#6b7280' }}>Correct answer: </span>
-                      <span style={{ color: '#166534', fontWeight: '500' }}>{getCorrectAnswerText()}</span>
+                      <span style={{ color: '#166534', fontWeight: '500' }}>{correctAnswerText}</span>
                     </div>
                   )}
                   {feedback?.feedback && (
